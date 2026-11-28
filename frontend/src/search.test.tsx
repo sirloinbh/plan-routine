@@ -30,12 +30,11 @@ test('a word from a saved record shows the record in the search and opens its sc
           ),
         );
       }
-      return Promise.resolve(
-        new Response(JSON.stringify({ today: '2026-11-10', routines: [], plans: [], goals: [] })),
-      );
+      // The page the test starts on (Mandalarts) lists nothing; /api/health answers the service date.
+      return Promise.resolve(new Response(JSON.stringify({ today: '2026-11-10', mandalarts: [] })));
     }),
   );
-  window.history.replaceState(null, '', '/stats');
+  window.history.replaceState(null, '', '/mandalarts');
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Search this app' }));
   fireEvent.change(screen.getByRole('combobox', { name: 'Search this app' }), {
