@@ -1,10 +1,9 @@
 import { Checklist, type ChecklistItem, ChecklistPending } from './checklist';
+import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
-import { formatDate } from './format-date';
-import { LoadingRegion } from './loading-region';
-import { RetryButton } from './retry-button';
+import { formatDate } from './lib/format';
 import { RoutineAddForm, RoutineItems, RoutineNotices } from './routine-list';
 import { useChecklist } from './use-checklist';
 import { useRoutineList } from './use-routine-list';
@@ -15,7 +14,6 @@ type PeriodPage = {
   name: string;
   /** Names the current period: "This week". */
   periodName: string;
-  examples: string;
   emptyHint: string;
   showRemaining?: boolean;
 };
@@ -24,7 +22,6 @@ export function PeriodRoutines({
   cadence,
   name,
   periodName,
-  examples,
   emptyHint,
   showRemaining = false,
 }: PeriodPage) {
@@ -50,7 +47,7 @@ export function PeriodRoutines({
           )}
           <Notice notice={checklist.notice} />
           {checklist.loadFailed && (
-            <RetryButton className="self-start" onClick={checklist.retry}>
+            <RetryButton className="self-start" onRetry={checklist.retry}>
               Try again
             </RetryButton>
           )}
@@ -84,7 +81,7 @@ export function PeriodRoutines({
         <CardContent className="flex flex-col gap-3">
           <RoutineNotices notice={list.notice} />
           {list.loadFailed && (
-            <RetryButton className="self-start" onClick={list.refresh}>
+            <RetryButton className="self-start" onRetry={list.refresh}>
               Reload the list
             </RetryButton>
           )}
@@ -103,7 +100,6 @@ export function PeriodRoutines({
             cadence={cadence}
             addLabel={`Add a ${name} routine`}
             addedTo={`the ${name} list`}
-            placeholder={examples}
           />
         </CardContent>
       </Card>
@@ -117,7 +113,6 @@ export function WeeklyRoutines() {
       cadence="weekly"
       name="weekly"
       periodName="This week"
-      examples="e.g. Write a book report, Clean, Update the budget"
       emptyHint="Add something to do once a week below."
     />
   );
@@ -129,7 +124,6 @@ export function FourWeekRoutines() {
       cadence="four_week"
       name="4-week"
       periodName="These 4 weeks"
-      examples="e.g. Wash bedding, Replace supplies, Deep clean"
       emptyHint="Add something to do once every 4 weeks below."
       showRemaining
     />

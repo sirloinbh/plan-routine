@@ -181,7 +181,7 @@ test('the four-week page shows its period and the days left', async () => {
   expect(
     screen.getByRole('heading', {
       level: 2,
-      name: 'These 4 weeks (October 18, 2026 – November 14, 2026)',
+      name: 'These 4 weeks (Oct 18, 2026 – Nov 14, 2026)',
     }),
   ).toBeVisible();
   expect(screen.getByText('23 days left')).toBeInTheDocument();
@@ -200,7 +200,6 @@ test('a four-week routine is added with its cadence and checked under the date',
   const writes = fourWeekApi(23);
   render(<FourWeekRoutines />);
   const input = await screen.findByRole('textbox', { name: 'New 4-week routine name' });
-  expect(input).toHaveAttribute('placeholder', 'e.g. Wash bedding, Replace supplies, Deep clean');
   fireEvent.change(input, { target: { value: 'Deep clean' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await flush();
@@ -239,7 +238,7 @@ test('the first check after the week changes goes to the new week', async () => 
   render(<WeeklyRoutines />);
   await screen.findByRole('heading', {
     level: 2,
-    name: 'This week (October 18, 2026 – October 24, 2026)',
+    name: 'This week (Oct 18, 2026 – Oct 24, 2026)',
   });
 
   setClock('2026-10-25');
@@ -250,7 +249,7 @@ test('the first check after the week changes goes to the new week', async () => 
   expect(
     screen.getByRole('heading', {
       level: 2,
-      name: 'This week (October 25, 2026 – October 31, 2026)',
+      name: 'This week (Oct 25, 2026 – Oct 31, 2026)',
     }),
   ).toBeVisible();
   expect(screen.getByText(/The date changed and a new period was loaded/)).toBeInTheDocument();
@@ -279,7 +278,7 @@ test('a device clock ahead of the server still reaches the new week', async () =
   expect(
     screen.getByRole('heading', {
       level: 2,
-      name: 'This week (October 18, 2026 – October 24, 2026)',
+      name: 'This week (Oct 18, 2026 – Oct 24, 2026)',
     }),
   ).toBeVisible();
 
@@ -289,7 +288,7 @@ test('a device clock ahead of the server still reaches the new week', async () =
   expect(
     screen.getByRole('heading', {
       level: 2,
-      name: 'This week (October 25, 2026 – October 31, 2026)',
+      name: 'This week (Oct 25, 2026 – Oct 31, 2026)',
     }),
   ).toBeVisible();
   fireEvent.click(await box('Clean'));
@@ -336,7 +335,7 @@ test('shows this week from Sunday to Saturday with its progress', async () => {
   expect(
     screen.getByRole('heading', {
       level: 2,
-      name: 'This week (October 18, 2026 – October 24, 2026)',
+      name: 'This week (Oct 18, 2026 – Oct 24, 2026)',
     }),
   ).toBeVisible();
   expect(within(thisWeek()).getByText('0/3')).toBeInTheDocument();
@@ -377,7 +376,7 @@ test('a later day of the same week stays checked and a new week starts empty', a
   expect(
     screen.getByRole('heading', {
       level: 2,
-      name: 'This week (October 25, 2026 – October 31, 2026)',
+      name: 'This week (Oct 25, 2026 – Oct 31, 2026)',
     }),
   ).toBeVisible();
   expect(await box('Clean')).not.toBeChecked();
@@ -390,10 +389,6 @@ test('adding a routine sends no category and it appears in both lists', async ()
   render(<WeeklyRoutines />);
   expect(await screen.findByText('No routines to check for this week')).toBeInTheDocument();
   const input = screen.getByRole('textbox', { name: 'New weekly routine name' });
-  expect(input).toHaveAttribute(
-    'placeholder',
-    'e.g. Write a book report, Clean, Update the budget',
-  );
   fireEvent.change(input, { target: { value: ' Write a book report ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await box('Write a book report')).not.toBeChecked();
