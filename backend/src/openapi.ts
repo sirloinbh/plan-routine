@@ -21,6 +21,7 @@ import {
   scheduleInput,
 } from './routine-routes.js';
 import { routineInput } from './routines.js';
+import { searchQuery } from './search-routes.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 import { reviewInput, reviewQuery } from './weekly-review-routes.js';
 
@@ -147,6 +148,12 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
 
+  'GET /api/search': {
+    summary:
+      'Search diary entries, plans (12-week goals included), mandalarts and routines for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: searchQuery,
+    status: [200, 400],
+  },
   'GET /api/plans': {
     summary:
       'List the plans of one horizon (week, twelve_week, year or decade) for the period holding a date, or the current period',
