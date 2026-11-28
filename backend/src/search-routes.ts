@@ -3,8 +3,8 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 // The top bar search over this app's records (project-standards docs/directory-rules.md, "Content search").
-// `GET /api/search?q=` answers { results } with at most 20 records, newest first: diary entries, plans,
-// 12-week goals, mandalarts and routines. A record matches when every word of the query appears, ignoring case,
+// `GET /api/search?q=` answers { results } with at most 20 records, newest first: diary entries, plans
+// (12-week goals are plans), mandalarts and routines. A record matches when every word of the query appears, ignoring case,
 // in its text.
 
 const MAX_RESULTS = 20;
@@ -47,14 +47,11 @@ const BRANCHES = `
          concat_ws(' ', body, good_note, regret_note, tomorrow_note) AS haystack
     FROM diary_entries
   UNION ALL
-  SELECT updated_at, 'p' || id, title, '/plans',
+  SELECT updated_at, 'p' || id, title,
+         CASE horizon WHEN 'twelve_week' THEN '/twelve-week' ELSE '/plans' END,
          'Plan · ' || replace(horizon, '_', '-') || ' · ' || period_start,
-         concat_ws(' ', title, description)
+         concat_ws(' ', title, description, review_note)
     FROM plans
-  UNION ALL
-  SELECT updated_at, 'g' || id, title, '/twelve-week', '12-week goal · ' || period_start,
-         concat_ws(' ', title, review_note)
-    FROM twelve_week_goals
   UNION ALL
   SELECT m.updated_at, 'm' || m.id, m.title, '/mandalarts/' || m.id, 'Mandalart',
          concat_ws(' ', m.title, (SELECT string_agg(c.text, ' ') FROM mandalart_cells c WHERE c.mandalart_id = m.id))

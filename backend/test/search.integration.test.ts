@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+
+// The tables the search reads; every migration re-runs safely (other tests do the same).
+const migrations = [
+  '002_routines.sql',
+  '003_diary.sql',
+  '014_plans.sql',
+  '015_mandalarts.sql',
+  '016_goals_on_plans.sql',
+].map((name) => new URL(`../../database/migrations/${name}`, import.meta.url));
 
 type Result = { title: string; href: string; kind: string; snippet: string };
 
@@ -15,6 +25,7 @@ test(
   },
   () =>
     withClient(async (client, pool) => {
+      for (const file of migrations) await client.query(readFileSync(file, 'utf8'));
       const tag = 'zq375';
       const routine = await client.query<{ id: string }>(
         "INSERT INTO routines (name, cadence, category) VALUES ($1, 'daily', 'study') RETURNING id",

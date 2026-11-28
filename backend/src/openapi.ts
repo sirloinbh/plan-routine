@@ -150,7 +150,7 @@ export const operations: Record<string, Operation> = {
 
   'GET /api/search': {
     summary:
-      'Search diary entries, plans, 12-week goals, mandalarts and routines for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+      'Search diary entries, plans (12-week goals included), mandalarts and routines for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
     query: searchQuery,
     status: [200, 400],
   },
