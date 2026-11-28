@@ -1,4 +1,4 @@
-import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { WeeklyRoutines } from './period-routines';
@@ -7,9 +7,6 @@ import { DailyRoutines, type Routine } from './routines';
 import { findLive, getLive } from './test/live';
 import { render } from './test/render';
 import { unexpectedRequest } from './test/unexpected-request';
-
-// Focus follows a reload, which on a busy machine can outlast the default one second.
-configure({ asyncUtilTimeout: 10_000 });
 
 type Seed = {
   id: number;

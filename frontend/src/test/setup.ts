@@ -1,28 +1,3 @@
-import '@testing-library/jest-dom/vitest';
-
-import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
-
-// jsdom has no matchMedia; the toaster and drawer read it to follow the system theme.
-window.matchMedia ??= (query: string) =>
-  ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  }) as MediaQueryList;
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  localStorage.clear();
-  document.documentElement.className = '';
-  // Pages are URLs; each test starts on the overview.
-  window.history.replaceState(null, '', '/');
-});
+// The standard test setup (jest-dom matchers, jsdom stand-ins, the 8 s wait of findBy* and waitFor, a clean slate after
+// each test) lives in the managed ./standard-setup.ts. Add what is specific to this app below it.
+import './standard-setup';
