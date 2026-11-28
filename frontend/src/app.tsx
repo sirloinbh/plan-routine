@@ -33,6 +33,7 @@ import { ProjectLinks } from './project-links';
 import { Records } from './records';
 import { ReminderSection } from './reminder-section';
 import { DailyRoutines } from './routines';
+import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { Stats } from './stats';
 import { TwelveWeek } from './twelve-week';
@@ -132,6 +133,7 @@ export function App() {
             appName="Plan · Practice · Routine · Feedback"
             nav={nav}
             actions={<AccountActions />}
+            searchContent={searchContent}
           >
             <Routes>
               {/* Today is the first screen: opening the app lands on the checklist. */}

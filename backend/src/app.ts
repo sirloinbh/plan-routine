@@ -19,6 +19,7 @@ import { recordRoutes } from './record-routes.js';
 import type { SendPush, VapidConfig } from './reminder.js';
 import { routineRoutes } from './routine-routes.js';
 import { routineAnchorDate } from './routines.js';
+import { searchRoutes } from './search-routes.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { apiRateLimit } from './standard/rate-limit.js';
@@ -78,6 +79,7 @@ export function createApp(
   app.use('/api/records', recordRoutes(pool, today));
   app.use('/api/stats', statsRoutes(pool, today));
   app.use('/api/routines', routineRoutes(pool, today));
+  app.use('/api/search', searchRoutes(pool));
   app.use('/api/weekly-review', weeklyReviewRoutes(pool, today));
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
