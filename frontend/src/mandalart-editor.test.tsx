@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { emptyGrid, mirrorGrid } from './mandalart-cells';
@@ -98,6 +98,36 @@ test('a new Mandalart needs a title, is created with it and opens ready to fill 
   expect(await screen.findByLabelText('Main goal', { selector: 'input' })).toHaveValue('');
   expect(screen.getByRole('heading', { name: 'Editing Health' })).toBeInTheDocument();
   expect(writes[0]).toMatchObject({ method: 'POST', body: { title: ' Health ' } });
+});
+
+test('the open-in-edit flag is read once, so a reload shows the grid instead of the editor', async () => {
+  api([health()]);
+  let state: unknown = 'unset';
+  function StateProbe() {
+    state = useLocation().state;
+    return null;
+  }
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/mandalarts/5', state: { edit: true } }]}>
+      <Routes>
+        <Route
+          path="/mandalarts/:id"
+          element={
+            <>
+              <MandalartView />
+              <StateProbe />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByLabelText('Main goal', { selector: 'input' })).toHaveValue(
+    'Be healthy',
+  );
+  // The history entry no longer carries the flag (#380), and the editor stays open.
+  await waitFor(() => expect(state).toBeNull());
+  expect(screen.getByRole('heading', { name: 'Editing Health' })).toBeInTheDocument();
 });
 
 test('editing a sub-goal updates its copy in the matching block before saving, and one save sends the whole grid', async () => {

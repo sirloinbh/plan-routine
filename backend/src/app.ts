@@ -21,7 +21,7 @@ import { routineRoutes } from './routine-routes.js';
 import { routineAnchorDate } from './routines.js';
 import { searchRoutes } from './search-routes.js';
 import { setInt8Parser } from './standard/db.js';
-import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { statsRoutes } from './stats-routes.js';
@@ -90,7 +90,8 @@ export function createApp(
     requireBinding: true,
   });
   // Standard handlers (#145): the 404 and every error answer share one shape, and the error log carries the request ID.
+  // A validation 400 also lists `fields: [{ path, message }]` so a form can show each message next to its field (#380).
   app.use('/api', notFound);
-  app.use(errorHandler);
+  app.use(createErrorHandler({ fields: true }));
   return app;
 }

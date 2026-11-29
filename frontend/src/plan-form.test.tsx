@@ -62,8 +62,9 @@ function plansApi(seed: Row[] = []) {
         return reply(200, { id });
       }
       if (!String(body?.title ?? '').trim())
+        // The same body the API sends (backend/test/plan-routes.test.ts).
         return reply(400, {
-          error: 'Invalid request',
+          error: 'Enter a title',
           fields: [{ path: 'title', message: 'Enter a title' }],
         });
       const horizon =
@@ -206,5 +207,8 @@ test('a failed delete keeps the plan and announces the error', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Delete this plan?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
   expect(await findLive('alert')).toHaveTextContent('The server failed');
+  // The message stays inside the open dialog, and its description holds no block element (#380).
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('The server failed');
+  expect(dialog.querySelector('p p, p div')).toBeNull();
   expect(screen.getByText('Stays')).toBeInTheDocument();
 });

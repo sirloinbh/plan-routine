@@ -3,7 +3,7 @@
   "info": {
     "title": "Plan Routine API",
     "version": "1.0.0",
-    "description": "Dates are YYYY-MM-DD (Asia/Seoul). Ids are positive integers (numbers, up to 15 digits). Every error response is { error: English message }."
+    "description": "Dates are YYYY-MM-DD (Asia/Seoul). Ids are positive integers (numbers, up to 15 digits). Every error response is { error: English message }; a validation 400 also lists fields: [{ path, message }]."
   },
   "servers": [
     {
@@ -3122,6 +3122,27 @@
           "error": {
             "type": "string",
             "description": "English error message"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Only on a validation 400: each invalid field with its message",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Where the field is in the input, joined by dots (items.0.name)"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "The message for this field"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ]
+            }
           }
         },
         "required": [

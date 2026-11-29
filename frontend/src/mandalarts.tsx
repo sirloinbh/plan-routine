@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Grid3x3, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { ConfirmDelete } from './components/confirm-delete/confirm-delete';
@@ -87,9 +87,12 @@ export function MandalartView() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // A new Mandalart opens in edit mode (state set by the New Mandalart dialog).
-  const [editing, setEditing] = useState(
-    () => (location.state as { edit?: boolean } | null)?.edit === true,
-  );
+  const openInEdit = (location.state as { edit?: boolean } | null)?.edit === true;
+  const [editing, setEditing] = useState(openInEdit);
+  // Read the flag once: history state survives a reload, which would open the editor again (#380).
+  useEffect(() => {
+    if (openInEdit) void navigate(location.pathname, { replace: true, state: null });
+  }, [openInEdit, navigate, location.pathname]);
   const [deleting, setDeleting] = useState<Mandalart | null>(null);
   const { notice, status, clear } = useNotice();
   const deleteButton = useRef<HTMLButtonElement>(null);
