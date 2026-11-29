@@ -62,7 +62,10 @@ function PlanRow({
             description={
               <>
                 {`"${plan.title}" will be removed. This cannot be undone.`}
-                <Notice notice={deleteNotice.notice} />
+                {/* The description is a <p>, so the live region is an inline span, not the block Notice (#380). */}
+                <span role="alert" className="mt-2 block text-destructive empty:mt-0">
+                  {deleteNotice.notice?.kind === 'error' ? deleteNotice.notice.text : null}
+                </span>
               </>
             }
             onConfirm={confirmDelete}
@@ -104,9 +107,7 @@ function HorizonPlans({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <h2>{horizon.title}</h2>
-        </CardTitle>
+        <CardTitle asHeading="h2">{horizon.title}</CardTitle>
         {data && (
           <p className="text-body-sm text-muted-foreground">
             {formatRange(data.period.start, data.period.end)}

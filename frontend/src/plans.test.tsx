@@ -72,6 +72,9 @@ test('shows four tabs and starts on this week with its period range', async () =
   // Once in the tab header and once on the plan.
   expect(screen.getAllByText('Oct 18, 2026 to Oct 24, 2026')).toHaveLength(2);
   expect(urls[0]).toBe('/api/plans?horizon=week');
+  // The tab title is the level-2 heading itself, not an h2 inside the card's h3 (#380).
+  const title = screen.getByRole('heading', { level: 2, name: 'This week' });
+  expect(title.closest('h3')).toBeNull();
 });
 
 test('each tab lists only the plans of its horizon, with status, description and period', async () => {

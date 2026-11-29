@@ -208,6 +208,20 @@ test('bad input is a 400 that names the field and writes nothing', async () => {
   assert.equal(issued(queries, 'INSERT INTO plans').length, 0);
 });
 
+test('a rejected plan lists the invalid field so the form can show the message next to it', async () => {
+  await withApi(fakePool().pool, async (call) => {
+    const { status, data } = await call('/api/plans', {
+      method: 'POST',
+      body: { horizon: 'week', title: '' },
+    });
+    assert.equal(status, 400);
+    assert.deepEqual(data, {
+      error: 'Enter a title',
+      fields: [{ path: 'title', message: 'Enter a title' }],
+    });
+  });
+});
+
 test('a change needs a field, keeps the rest and moves the period by date', async () => {
   const { pool, queries } = fakePool([plan(4, 'year', '2026-10-18', 'Old title')]);
   await withApi(

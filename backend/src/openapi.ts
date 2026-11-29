@@ -323,8 +323,9 @@ const statusText: Record<number, string> = {
 export const document = buildOpenApi({
   title: 'Plan Routine API',
   description:
-    'Dates are YYYY-MM-DD (Asia/Seoul). Ids are positive integers (numbers, up to 15 digits). Every error response is { error: English message }.',
+    'Dates are YYYY-MM-DD (Asia/Seoul). Ids are positive integers (numbers, up to 15 digits). Every error response is { error: English message }; a validation 400 also lists fields: [{ path, message }].',
   errorDescription: 'English error message',
+  errorFields: true,
   operations,
   statusText,
 });
