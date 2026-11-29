@@ -28,6 +28,15 @@
 - `npm run check` (format, lint, standards check, contract, types, tests, skills, build): passed. Backend 265 passed, 0 failed, 42 skipped (DB integration tests need `TEST_DATABASE_URL`; CI runs them). Frontend 770 passed, 3 skipped. The lint step prints the existing warning about `backend/src/routines.ts:65`, not touched here.
 - No app code changed, so no tests were added.
 
+## Review round 1 — 2026-11-29
+
+A separate read-only review checked every fact against the code and `gh`. No blocking findings. Applied:
+
+- nit: the deployment records go back to 2026-11-26, not only 2026-11-28, and one merge (`92f52fd`) has none because it landed two minutes before the next; both notes now say so.
+- suggestion: the daily heading "Evening reminder" now spans 2026-11-26 to 2026-11-28, since it also holds #352 (merged 2026-11-28).
+
+Verification: `prettier --check` on the changed files passed; no other files changed.
+
 ## Limits
 
 - Whether the production DB was backed up before migration 016 is not known from the repository; only the user can confirm it.
