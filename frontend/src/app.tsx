@@ -9,6 +9,7 @@ import {
   Grid3x3,
   History,
   ListChecks,
+  Milestone,
   NotebookPen,
   Settings2,
   Target,
@@ -24,6 +25,7 @@ import { Diary } from './diary';
 import { ExportSection } from './export-section';
 import { FourWeekDue } from './four-week-due';
 import { type Health, healthText } from './health';
+import { LevelPage } from './level/level-page';
 import { createQueryClient } from './lib/query';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { MoodStats } from './mood-stats';
@@ -53,8 +55,12 @@ const pages = {
   records: '/records',
   stats: '/stats',
   review: '/review',
+  level: '/level',
   settings: '/settings',
 } as const;
+
+// #392: the Level menu's goal in plain words; the goal values are entered on the page.
+const levelGoal = 'Routines and habits';
 
 // Main menu (LNB) items, in display order (project-standards#1128, plan-routine#328): the day log,
 // the Week and 12-week views, the other pages, the dashboard (completion rates), Settings.
@@ -70,6 +76,7 @@ const nav: NavItem[] = [
   { to: pages.records, label: 'Records', icon: History },
   { to: pages.review, label: 'Weekly review', icon: ClipboardCheck },
   { to: pages.stats, label: 'Completion rates', icon: ChartNoAxesColumn },
+  { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
 ];
 
@@ -241,6 +248,8 @@ export function App() {
                   </Page>
                 }
               />
+              {/* LevelPage renders its own page header. */}
+              <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
               <Route
                 path={pages.settings}
                 element={

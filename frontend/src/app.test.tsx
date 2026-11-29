@@ -192,6 +192,7 @@ test('the main menu follows the shared order: day log, Week, 12 weeks, other pag
     'Records',
     'Weekly review',
     'Completion rates',
+    'Level',
     'Settings',
   ]);
 });

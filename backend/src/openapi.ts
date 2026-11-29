@@ -22,6 +22,7 @@ import {
 } from './routine-routes.js';
 import { routineInput } from './routines.js';
 import { searchQuery } from './search-routes.js';
+import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 import { reviewInput, reviewQuery } from './weekly-review-routes.js';
 
@@ -307,6 +308,8 @@ export const operations: Record<string, Operation> = {
     summary: 'Archive a routine: it leaves the lists but its past checks stay',
     status: [200, 400, 404],
   },
+  // #392: the Level menu routes come with the central module (project-standards#1268).
+  ...levelOperations,
 };
 
 const statusText: Record<number, string> = {
