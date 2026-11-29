@@ -22,6 +22,7 @@ import { routineAnchorDate } from './routines.js';
 import { searchRoutes } from './search-routes.js';
 import { setInt8Parser } from './standard/db.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { statsRoutes } from './stats-routes.js';
@@ -81,6 +82,8 @@ export function createApp(
   app.use('/api/routines', routineRoutes(pool, today));
   app.use('/api/search', searchRoutes(pool));
   app.use('/api/weekly-review', weeklyReviewRoutes(pool, today));
+  // #392: the Level menu (central module, project-standards#1268).
+  registerLevelRoutes(app, pool);
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'plan-routine',

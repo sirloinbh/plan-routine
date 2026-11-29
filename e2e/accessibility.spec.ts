@@ -18,6 +18,7 @@ const screens = [
   { path: '/records', heading: 'Records' },
   { path: '/review', heading: 'Weekly review' },
   { path: '/stats', heading: 'Completion rates' },
+  { path: '/level', heading: 'Level' },
   { path: '/settings', heading: 'Settings' },
 ];
 
