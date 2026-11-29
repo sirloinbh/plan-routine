@@ -24,6 +24,17 @@ After #384, `docs/next-steps/README.md` listed two user steps: confirm the produ
 - The first `npm run check` failed at `standards:check`: `@sirloinbh/goal-levels` (added by #386) was not installed locally. After `npm ci --ignore-scripts` (lockfile unchanged), `npm run check` passed: backend 265 passed, 0 failed, 42 skipped (DB integration tests need `TEST_DATABASE_URL`; CI runs them), frontend 770 passed, 3 skipped. Lint prints the existing warning about `backend/src/routines.ts:65`.
 - Docs only, so no tests were added.
 
+## Review round 1 — 2026-11-29
+
+A separate read-only review found no blocking issues and no factual errors. Applied:
+
+- suggestion: the next-steps note now names the screens the confirmation covers.
+- nit: the daily "Next steps" mentions the optional later checks.
+- The #386 line now says it was merged from the `sirloinbh` account, not from this session (GitHub cannot tell a session from the user).
+- Not changed (nit): the daily "Facts checked" keeps "the repo does not record the backup", since it records what was known before the confirmation.
+
+Verification: `prettier --check` on the changed files passed.
+
 ## Limits
 
 - None.
