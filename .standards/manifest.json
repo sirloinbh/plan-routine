@@ -1,5 +1,5 @@
 {
-  "centralSha": "f218093dd067d29029bd36d278d53506da1b5c28",
+  "centralSha": "7322543b128d9b2be6d2cfcede0ce3a42b380869",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -1303,7 +1303,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "5390a55ac691f7f584891ab0b3f71652824170fcbc78953f080768e1bcf20b50",
+      "sha256": "dcebd9d83ea745958b853c27c2faee83e15d33f04abfa831e9618b82d125af73",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {
