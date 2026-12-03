@@ -62,6 +62,7 @@
     "frontend/src/lib/use-url-param.ts",
     "frontend/src/lib/utils.test.ts",
     "frontend/src/lib/utils.ts",
+    "frontend/src/lib/web-push.ts",
     "frontend/src/service-worker.test.tsx",
     "frontend/src/service-worker.ts",
     "frontend/src/session-watch.test.ts",
