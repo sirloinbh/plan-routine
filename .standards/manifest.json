@@ -1,5 +1,5 @@
 {
-  "centralSha": "c2b895412f638d137cb9411c894c48a1d7b1966e",
+  "centralSha": "601c360d7bdf4d166664640d1c0ca0949dd86857",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -1523,7 +1523,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "4b02f26cbd0610abdd41ac05e7c18181a5b1e72408a740629f51ff56324c95b1",
+      "sha256": "16c0278ef6996850c01fd37ed8b47bbd14bbfc450e6a17b99c5b72ca50b69662",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
