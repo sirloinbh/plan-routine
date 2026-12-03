@@ -1,49 +1,14 @@
 // The evening reminder (#308): the setting, the routines to remind about, the daily send and the in-process scheduler.
 import type { Pool } from 'pg';
-import { sendNotification, setVapidDetails } from 'web-push';
 
 import { dailyRoutineOn } from './day-records.js';
 import { serviceDate, serviceTimeZone } from './standard/http.js';
-
-export type VapidConfig = { publicKey: string; privateKey: string; subject: string };
-
-/** All three values, or undefined: the feature is then off and nothing else changes. */
-export function vapidFromEnv(env: Record<string, string | undefined> = process.env) {
-  const publicKey = env.VAPID_PUBLIC_KEY?.trim();
-  const privateKey = env.VAPID_PRIVATE_KEY?.trim();
-  const subject = env.VAPID_SUBJECT?.trim();
-  if (!publicKey || !privateKey || !subject) return undefined;
-  return { publicKey, privateKey, subject } satisfies VapidConfig;
-}
-
-export type PushTarget = { endpoint: string; keys: { p256dh: string; auth: string } };
-/** Sends one payload. Rejects with `statusCode` 404 or 410 when the push service says the subscription is gone. */
-export type SendPush = (target: PushTarget, payload: string) => Promise<void>;
-
-/** The real sender. Throws at once for a malformed key or subject, so the server can log it and stay off. */
-export function createSender(vapid: VapidConfig): SendPush {
-  setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
-  // A reminder that arrives hours late is noise: let the push service drop it after 6 hours.
-  return async (target, payload) => {
-    await sendNotification(target, payload, { TTL: 6 * 60 * 60, timeout: sendTimeoutMs });
-  };
-}
-
-/** A push service that does not answer in this time counts as a failed send (#352). */
-export const sendTimeoutMs = 10_000;
-
-/** Rejects (with no `statusCode`) when `send` takes longer than `ms`, so one stuck device cannot hold the loop. */
-async function sendWithin(send: SendPush, target: PushTarget, payload: string, ms: number) {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('the push service did not answer in time')), ms);
-  });
-  try {
-    await Promise.race([send(target, payload), late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+import {
+  listSubscriptions,
+  type PushMessage,
+  type SendPush,
+  sendToAll,
+} from './standard/web-push.js';
 
 export const defaultReminderTime = '21:00';
 export const reminderTimePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -95,15 +60,15 @@ export async function uncheckedToday(pool: Pick<Pool, 'query'>, today: string) {
 
 const listedNames = 5;
 
-/** The notification the service worker shows (`{ title, body, url }`). */
-export function reminderPayload(names: string[]) {
+/** The notification the service worker shows. */
+export function reminderMessage(names: string[]): PushMessage {
   const shown = names.slice(0, listedNames).join(', ');
   const more = names.length > listedNames ? ` and ${names.length - listedNames} more` : '';
-  return JSON.stringify({
+  return {
     title: `${names.length} routine${names.length === 1 ? '' : 's'} left today`,
     body: `${shown}${more}`,
     url: '/today',
-  });
+  };
 }
 
 /** The time of day in the service time zone as HH:MM. */
@@ -146,7 +111,7 @@ export async function runReminder(
   // open later that evening (the reminder was turned on after its time) still gets the reminder.
   const names = await uncheckedToday(pool, today);
   if (names.length === 0) return { status: 'nothing-to-remind' };
-  const devices = await subscribedDevices(pool);
+  const devices = await listSubscriptions(pool);
   if (devices.length === 0) return { status: 'no-devices' };
   // The row only changes when the day differs, so exactly one caller gets it back.
   const claimed = await pool.query(
@@ -159,65 +124,16 @@ export async function runReminder(
   if (!claimed.rows[0]) return { status: 'already-handled' };
   return {
     status: 'sent',
-    ...(await sendToDevices(pool, send, devices, reminderPayload(names), log)),
+    ...(await sendToAll(pool, send, reminderMessage(names), { log })),
   };
 }
 
-export type Device = { endpoint: string; p256dh: string; auth: string };
-
-export async function subscribedDevices(pool: Pick<Pool, 'query'>) {
-  const { rows } = await pool.query<Device>(
-    'SELECT endpoint, p256dh, auth FROM push_subscriptions ORDER BY created_at',
-  );
-  return rows;
-}
-
-/**
- * Sends one payload to each device. A device the push service reports gone (404 or 410) is deleted; any other failure
- * is counted and logged by status only, because the push service's answer can echo the endpoint, a secret capability URL.
- */
-export async function sendToDevices(
-  pool: Pick<Pool, 'query'>,
-  send: SendPush,
-  devices: Device[],
-  payload: string,
-  log: (message: string) => void = console.error,
-  timeoutMs = sendTimeoutMs,
-) {
-  let sent = 0;
-  let failed = 0;
-  const gone: string[] = [];
-  for (const device of devices) {
-    try {
-      await sendWithin(
-        send,
-        { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
-        payload,
-        timeoutMs,
-      );
-      sent += 1;
-    } catch (error) {
-      const code = (error as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) gone.push(device.endpoint);
-      else {
-        failed += 1;
-        log(`reminder: a push failed (status ${code ?? 'none'})`);
-      }
-    }
-  }
-  if (gone.length > 0)
-    await pool.query('DELETE FROM push_subscriptions WHERE endpoint = ANY($1::text[])', [gone]);
-  return { sent, removed: gone.length, failed };
-}
-
 /** The notification of the Settings test button (#323): it opens Settings again. */
-export function testPayload() {
-  return JSON.stringify({
-    title: 'Test notification',
-    body: 'Notifications work on this device. The evening reminder will look like this.',
-    url: '/settings',
-  });
-}
+export const testMessage: PushMessage = {
+  title: 'Test notification',
+  body: 'Notifications work on this device. The evening reminder will look like this.',
+  url: '/settings',
+};
 
 /** Runs `runReminder` every minute (and once now); a tick still running or failing never stops the next one. */
 export function startReminderScheduler(
