@@ -56,7 +56,10 @@ test(
       };
       assert.deepEqual(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
-        [['list_routines', true]],
+        [
+          ['today_summary', true],
+          ['list_routines', true],
+        ],
       );
 
       assert.equal((await call('list_routines', null)).status, 401);
