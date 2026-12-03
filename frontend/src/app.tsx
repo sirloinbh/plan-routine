@@ -1,17 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   CalendarCheck,
-  CalendarDays,
-  CalendarRange,
+  CalendarClock,
   ChartNoAxesColumn,
   ClipboardCheck,
   Flag,
-  Grid3x3,
+  Grid2x2,
   History,
   ListChecks,
   Milestone,
-  NotebookPen,
-  Settings2,
   Target,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -26,6 +23,7 @@ import { ExportSection } from './export-section';
 import { FourWeekDue } from './four-week-due';
 import { type Health, healthText } from './health';
 import { LevelPage } from './level/level-page';
+import { CalendarIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { MoodStats } from './mood-stats';
@@ -66,18 +64,18 @@ const levelGoal = 'Routines and habits';
 // the Week and 12-week views, the other pages, the dashboard (completion rates), Settings.
 const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: CalendarCheck },
-  { to: pages.weekly, label: 'Weekly routines', icon: CalendarRange },
+  { to: pages.weekly, label: 'Weekly routines', icon: CalendarIcon },
   { to: pages.twelveWeek, label: '12-week routines', icon: Target },
   { to: pages.plans, label: 'Plans', icon: Flag },
-  { to: pages.mandalarts, label: 'Mandalart', icon: Grid3x3 },
-  { to: pages.diary, label: 'Diary', icon: NotebookPen },
+  { to: pages.mandalarts, label: 'Mandalart', icon: Grid2x2 },
+  { to: pages.diary, label: 'Diary', icon: DayLogIcon },
   { to: pages.routines, label: 'Daily routines', icon: ListChecks },
-  { to: pages.fourWeek, label: '4-week routines', icon: CalendarDays },
+  { to: pages.fourWeek, label: '4-week routines', icon: CalendarClock },
   { to: pages.records, label: 'Records', icon: History },
   { to: pages.review, label: 'Weekly review', icon: ClipboardCheck },
   { to: pages.stats, label: 'Completion rates', icon: ChartNoAxesColumn },
   { to: pages.level, label: 'Level', icon: Milestone },
-  { to: pages.settings, label: 'Settings', icon: Settings2 },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
 function useHealth() {

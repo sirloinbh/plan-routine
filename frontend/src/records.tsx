@@ -93,7 +93,7 @@ function Calendar({
               aria-pressed={day.date === selected}
               aria-current={day.date === data.today ? 'date' : undefined}
               className={cn(
-                'flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-md border border-transparent px-0.5 py-1 text-body-sm transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 py-1 text-body-sm transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
                 day.date === selected && 'border-primary',
                 day.date === data.today && 'font-semibold',
               )}

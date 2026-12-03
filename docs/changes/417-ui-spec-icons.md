@@ -1,0 +1,13 @@
+# Apply the UI spec and the shared icon map (#417)
+
+Part of sirloinbh/project-standards#1221. The pages were compared with `docs/ui-spec.md` of design-system.
+
+| Difference found                                                                                                                                                            | Fix                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Four page files imported covered icons (calendar, day log, settings, add, edit, delete, external link, previous, next) from `lucide-react`                                  | Import `CalendarIcon`, `DayLogIcon`, `SettingsIcon`, `AddIcon`, `EditIcon`, `DeleteIcon`, `ExternalLinkIcon`, `PreviousIcon`, `NextIcon` from `lib/icons` |
+| The Mandalart menu and empty state used `Grid3x3`, an alternate of the app switcher icon, and the 4-week menu used `CalendarDays`, which collided with the weekly menu icon | `Grid2x2` and `CalendarClock`, which have no shared meaning                                                                                               |
+| A local select and a local textarea class list (raw `text-base`)                                                                                                            | The kit `NativeSelect` and `Textarea`                                                                                                                     |
+| Raw `text-xs` (chart axis label) and `text-2xl font-semibold` (weekly rate)                                                                                                 | `text-meta` and `text-stat`                                                                                                                               |
+| Half-step spacing (`gap-0.5`, `p-0.5`, `px-0.5`)                                                                                                                            | 4px steps                                                                                                                                                 |
+
+With `iconImportConfig()` added to the ESLint config for a run, `frontend/src` reports no violation. The managed `eslint.config.mjs` does not turn the check on yet; that is a central change.

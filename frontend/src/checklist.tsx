@@ -1,4 +1,3 @@
-import { ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { progressText } from './checklist-progress';
@@ -10,6 +9,7 @@ import { Checkbox } from './components/ui/checkbox';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import { ExternalLinkIcon } from './lib/icons';
 import type { NoticeValue } from './lib/use-notice';
 
 export type ChecklistItem = {
@@ -118,7 +118,7 @@ export function Checklist({
                       rel="noopener noreferrer"
                       aria-label={`${item.name}: Open ${item.linkName ?? 'project'}`}
                     >
-                      <ExternalLink aria-hidden="true" />
+                      <ExternalLinkIcon aria-hidden="true" />
                     </a>
                   </Button>
                 )}

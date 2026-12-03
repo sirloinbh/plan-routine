@@ -61,7 +61,7 @@ function TrendChart({ title, points }: { title: string; points: TrendPoint[] }) 
                 y={y(value)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-muted-foreground text-xs"
+                className="fill-muted-foreground text-meta"
               >
                 {value}%
               </text>
@@ -87,7 +87,7 @@ function TrendChart({ title, points }: { title: string; points: TrendPoint[] }) 
         </svg>
         <details className="text-caption text-muted-foreground">
           <summary className="cursor-pointer pointer-coarse:py-3">{title} values</summary>
-          <ul className="mt-1 flex flex-col gap-0.5" aria-label={`${title} values`}>
+          <ul className="mt-1 flex flex-col gap-1" aria-label={`${title} values`}>
             {points.map((point) => (
               <li key={point.start} className="flex justify-between gap-2">
                 <span>

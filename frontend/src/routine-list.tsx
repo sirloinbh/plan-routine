@@ -327,8 +327,7 @@ export function RoutineItems({
               {projects.length > 0 && (
                 <label className="flex w-full min-w-0 items-center gap-2 text-body-sm text-muted-foreground">
                   Link
-                  <select
-                    className="h-9 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-body-sm dark:bg-input/30 pointer-coarse:min-h-11 [&>option]:bg-popover [&>option]:text-popover-foreground"
+                  <NativeSelect
                     aria-label={`Project to link to ${routine.name}`}
                     data-focus-key={`link-${routine.id}`}
                     disabled={busy}
@@ -346,7 +345,7 @@ export function RoutineItems({
                         {project.name}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               )}
             </>
