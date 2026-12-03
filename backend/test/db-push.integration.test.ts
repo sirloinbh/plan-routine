@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { type PushTarget, runReminder, uncheckedToday } from '../src/reminder.js';
+import { runReminder, uncheckedToday } from '../src/reminder.js';
+import type { PushTarget } from '../src/standard/web-push.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
 
