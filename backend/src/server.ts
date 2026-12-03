@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 
 import { createApp } from './app.js';
 import { startReminderScheduler } from './reminder.js';
@@ -19,7 +19,7 @@ let vapid = vapidFromEnv();
 let send: SendPush | undefined;
 if (vapid) {
   try {
-    send = createSender(vapid, webpush);
+    send = createSender(vapid, { sendNotification, setVapidDetails });
   } catch (error) {
     console.error(
       `Evening reminder is off: the VAPID settings are invalid (${error instanceof Error ? error.message : 'unknown error'})`,
