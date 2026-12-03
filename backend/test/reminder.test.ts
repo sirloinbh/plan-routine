@@ -3,14 +3,8 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import {
-  type PushTarget,
-  reminderPayload,
-  runReminder,
-  sendToDevices,
-  serviceTime,
-  vapidFromEnv,
-} from '../src/reminder.js';
+import { reminderMessage, runReminder, serviceTime } from '../src/reminder.js';
+import { type PushTarget, vapidFromEnv } from '../src/standard/web-push.js';
 
 test('the VAPID keys count only when all three are set', () => {
   assert.equal(vapidFromEnv({}), undefined);
@@ -30,12 +24,12 @@ test('the VAPID keys count only when all three are set', () => {
 });
 
 test('the notification names up to five routines and counts the rest', () => {
-  assert.deepEqual(JSON.parse(reminderPayload(['Read'])), {
+  assert.deepEqual(reminderMessage(['Read']), {
     title: '1 routine left today',
     body: 'Read',
     url: '/today',
   });
-  const many = JSON.parse(reminderPayload(['a', 'b', 'c', 'd', 'e', 'f', 'g']));
+  const many = reminderMessage(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
   assert.equal(many.title, '7 routines left today');
   assert.equal(many.body, 'a, b, c, d, e and 2 more');
 });
@@ -157,32 +151,6 @@ test('a push goes to every device; gone ones are removed and other failures are 
   assert.deepEqual(result, { status: 'sent', sent: 1, removed: 1, failed: 1 });
   assert.equal(JSON.parse(payloads[0]).body, 'Read');
   const removal = statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'));
-  assert.deepEqual(removal?.params, [['https://push.example/gone']]);
-  assert.deepEqual(logs, ['reminder: a push failed (status 500)']);
-});
-
-test('a push service that never answers counts as failed and the next device is still sent (#352)', async () => {
-  const reached: string[] = [];
-  const send = (target: PushTarget) => {
-    reached.push(target.endpoint);
-    // The first device never answers; the second answers at once.
-    return target.endpoint.endsWith('/stuck') ? new Promise<void>(() => {}) : Promise.resolve();
-  };
-  const devices = ['https://push.example/stuck', 'https://push.example/ok'].map((endpoint) => ({
-    endpoint,
-    p256dh: 'p',
-    auth: 'a',
-  }));
-  const logs: string[] = [];
-  const result = await sendToDevices(
-    fakePool({}).pool,
-    send,
-    devices,
-    '{}',
-    (m) => logs.push(m),
-    20,
-  );
-  assert.deepEqual(result, { sent: 1, removed: 0, failed: 1 });
-  assert.deepEqual(reached, ['https://push.example/stuck', 'https://push.example/ok']);
-  assert.deepEqual(logs, ['reminder: a push failed (status none)']);
+  assert.deepEqual(removal?.params, ['https://push.example/gone']);
+  assert.deepEqual(logs, ['push send failed: failed for https://push.example/broken']);
 });

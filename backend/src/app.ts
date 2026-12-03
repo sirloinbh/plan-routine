@@ -16,7 +16,6 @@ import { planRoutes } from './plan-routes.js';
 import { projectLinkRoutes } from './project-link-routes.js';
 import { pushRoutes } from './push-routes.js';
 import { recordRoutes } from './record-routes.js';
-import type { SendPush, VapidConfig } from './reminder.js';
 import { routineRoutes } from './routine-routes.js';
 import { routineAnchorDate } from './routines.js';
 import { searchRoutes } from './search-routes.js';
@@ -25,6 +24,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './standar
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import type { SendPush, VapidConfig } from './standard/web-push.js';
 import { statsRoutes } from './stats-routes.js';
 import { weeklyReviewRoutes } from './weekly-review-routes.js';
 

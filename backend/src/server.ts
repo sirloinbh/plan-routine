@@ -1,10 +1,12 @@
 import { Pool } from 'pg';
+import { sendNotification, setVapidDetails } from 'web-push';
 
 import { createApp } from './app.js';
-import { createSender, type SendPush, startReminderScheduler, vapidFromEnv } from './reminder.js';
+import { startReminderScheduler } from './reminder.js';
 import { closeOnSignals } from './shutdown.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
+import { createSender, type SendPush, vapidFromEnv } from './standard/web-push.js';
 
 const port = Number(process.env.PORT ?? 3107);
 const pool = createPool(new Pool({ connectionString: process.env.DATABASE_URL }));
@@ -17,7 +19,7 @@ let vapid = vapidFromEnv();
 let send: SendPush | undefined;
 if (vapid) {
   try {
-    send = createSender(vapid);
+    send = createSender(vapid, { sendNotification, setVapidDetails });
   } catch (error) {
     console.error(
       `Evening reminder is off: the VAPID settings are invalid (${error instanceof Error ? error.message : 'unknown error'})`,

@@ -5,15 +5,18 @@ import { z } from 'zod/v4';
 import {
   readReminderSetting,
   reminderTimePattern,
-  type SendPush,
-  sendToDevices,
-  subscribedDevices,
-  testPayload,
-  type VapidConfig,
+  testMessage,
   writeReminderSetting,
 } from './reminder.js';
 import { badRequest, requestBody } from './request-input.js';
 import { HttpError } from './standard/http.js';
+import {
+  listSubscriptions,
+  removeSubscription,
+  type SendPush,
+  sendToAll,
+  type VapidConfig,
+} from './standard/web-push.js';
 
 export const notSetUp = 'Push reminders are not set up on the server';
 const maxSubscriptions = 20;
@@ -110,16 +113,16 @@ export function pushRoutes(pool: Pool, vapid: VapidConfig | undefined, send?: Se
 
   router.delete('/subscription', async (req, res) => {
     const { endpoint: target } = unsubscribeInput.parse(requestBody(req.body));
-    await pool.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [target]);
+    await removeSubscription(pool, target);
     res.json({ subscribed: false, subscriptionCount: await count() });
   });
 
   // #323: one test push to every subscribed device, now. It does not touch the daily reminder state.
   router.post('/test', async (_req, res) => {
     if (!vapid || !send) throw new HttpError(409, notSetUp);
-    const devices = await subscribedDevices(pool);
+    const devices = await listSubscriptions(pool);
     if (devices.length === 0) throw new HttpError(409, noDevices);
-    res.json(await sendToDevices(pool, send, devices, testPayload()));
+    res.json(await sendToAll(pool, send, testMessage));
   });
 
   return router;
