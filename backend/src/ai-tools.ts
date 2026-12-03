@@ -19,7 +19,7 @@ export const tools = [
     access: 'read',
     action: 'read',
     entity: 'summary',
-    run: async ({ date }, { db: Db }) => ({
+    run: async ({ date }, { db }: { db: Db }) => ({
       result: await todaySummary(db, date ?? serviceDate()),
     }),
   }),
