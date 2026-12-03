@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Grid3x3, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Grid2x2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
@@ -9,6 +9,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
 import {
@@ -39,7 +40,7 @@ export function Mandalarts() {
   const { mandalarts } = query.data;
   const newButton = (
     <Button type="button" onClick={() => setCreating(true)}>
-      <Plus aria-hidden />
+      <AddIcon aria-hidden />
       New Mandalart
     </Button>
   );
@@ -47,7 +48,7 @@ export function Mandalarts() {
   if (mandalarts.length === 0)
     return (
       <>
-        <EmptyState icon={<Grid3x3 />} title="No Mandalarts yet" action={newButton} />
+        <EmptyState icon={<Grid2x2 />} title="No Mandalarts yet" action={newButton} />
         {dialog}
       </>
     );
@@ -159,7 +160,7 @@ export function MandalartView() {
             setEditing(true);
           }}
         >
-          <Pencil aria-hidden />
+          <EditIcon aria-hidden />
           Edit
         </Button>
         <Button
@@ -168,7 +169,7 @@ export function MandalartView() {
           variant="outline"
           onClick={() => setDeleting(mandalart)}
         >
-          <Trash2 aria-hidden />
+          <DeleteIcon aria-hidden />
           Delete
         </Button>
       </div>

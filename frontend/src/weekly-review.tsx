@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
@@ -7,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { LabeledTextarea } from './labeled-textarea';
 import { formatDate } from './lib/format';
+import { NextIcon, PreviousIcon } from './lib/icons';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
 import { useReloadWhenCurrent } from './use-date-change';
@@ -146,7 +146,7 @@ export function WeeklyReview() {
           disabled={!data.previousWeek}
           onClick={() => setWeek(data.previousWeek)}
         >
-          <ChevronLeft aria-hidden /> Previous week
+          <PreviousIcon aria-hidden /> Previous week
         </Button>
         <Button
           variant="outline"
@@ -154,7 +154,7 @@ export function WeeklyReview() {
           disabled={!data.nextWeek}
           onClick={() => setWeek(data.nextWeek)}
         >
-          Next week <ChevronRight aria-hidden />
+          Next week <NextIcon aria-hidden />
         </Button>
         <h2 className="min-w-0 text-body font-semibold wrap-anywhere" aria-live="polite">
           {range}
@@ -170,7 +170,7 @@ export function WeeklyReview() {
               <p className="text-body-sm text-muted-foreground">No records this week</p>
             ) : (
               <>
-                <p className="text-2xl font-semibold tabular-nums">{percent(data.rate)}%</p>
+                <p className="text-stat tabular-nums">{percent(data.rate)}%</p>
                 <p className="text-body-sm text-muted-foreground">
                   {data.rate.checked} of {data.rate.total} daily and weekly routine checks
                 </p>

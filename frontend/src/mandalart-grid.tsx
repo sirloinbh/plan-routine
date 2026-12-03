@@ -35,7 +35,7 @@ function Block({
         <li
           key={position}
           aria-label={cellLabel(cells, block, position)}
-          className={`flex aspect-square items-center justify-center overflow-hidden p-0.5 text-center wrap-anywhere ${
+          className={`flex aspect-square items-center justify-center overflow-hidden p-1 text-center wrap-anywhere ${
             large ? 'p-2 text-body' : 'text-caption leading-tight'
           } ${cellStyle(block, position)}`}
         >

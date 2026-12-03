@@ -135,7 +135,7 @@ function AmountTotals({
   totals: { weeks: AmountTotal[]; fourWeeks: AmountTotal[] };
 }) {
   const list = (label: string, periods: AmountTotal[]) => (
-    <ul className="mt-1 flex flex-col gap-0.5" aria-label={`${name} ${label} totals`}>
+    <ul className="mt-1 flex flex-col gap-1" aria-label={`${name} ${label} totals`}>
       {periods.map((period) => (
         <li key={period.start} className="flex justify-between gap-2">
           <span>{periodName(period)}</span>
@@ -213,7 +213,7 @@ function ItemRow({ item }: { item: Item }) {
         <summary className="cursor-pointer wrap-anywhere pointer-coarse:py-3">
           {item.name} by period
         </summary>
-        <ul className="mt-1 flex flex-col gap-0.5" aria-label={`${item.name} recent history`}>
+        <ul className="mt-1 flex flex-col gap-1" aria-label={`${item.name} recent history`}>
           {oldestFirst.map((period) => (
             <li key={period.start} className="flex justify-between gap-2">
               <span>{periodName(period)}</span>
