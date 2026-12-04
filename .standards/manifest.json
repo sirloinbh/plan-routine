@@ -1,5 +1,5 @@
 {
-  "centralSha": "5b2da49aa86fc51d3c5370bb7ffb2f73972e637b",
+  "centralSha": "aae6edfcdae98289a7c017e2255a5c56a1aeb171",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "c925f5e646b00bb6ab9d2644b45900179bec53d5b25eeceea2915e2a09c460a1",
+      "sha256": "37b1d45b5efcdae0273a5910ae23979c245b63097ec94c307f803049029d2d34",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -237,6 +237,11 @@
       "mode": "full",
       "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
       "source": "scripts/migration-lint.mjs"
+    },
+    ".standards/migration-order.mjs": {
+      "mode": "full",
+      "sha256": "bf22ace63e5cd0a9c22659e34bc3608f1454dd52f4c3930bf10924e0e4855701",
+      "source": "scripts/migration-order.mjs"
     },
     ".standards/migration-seeded-check.sh": {
       "mode": "full",
