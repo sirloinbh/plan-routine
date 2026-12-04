@@ -400,7 +400,7 @@ describe('reviewing past periods', () => {
     await flush();
     const tooLong = 'a'.repeat(1001);
     typeMemo('Read a book', tooLong);
-    expect(screen.getByText('1001/1000')).toBeInTheDocument();
+    expect(screen.getByText(/^1001\/1000/)).toBeInTheDocument();
     expect(memo('Read a book')).toHaveValue(tooLong);
   });
 

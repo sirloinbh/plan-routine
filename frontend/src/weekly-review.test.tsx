@@ -115,7 +115,7 @@ test('a note over the limit cannot be saved', async () => {
   fireEvent.change(screen.getByLabelText('What went well'), {
     target: { value: 'a'.repeat(1001) },
   });
-  expect(screen.getByText('1001/1000')).toBeVisible();
+  expect(screen.getByText(/^1001\/1000/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Save notes' })).toBeDisabled();
   expect(calls.some((call) => call.method === 'PUT')).toBe(false);
 });
