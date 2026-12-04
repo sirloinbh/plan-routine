@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useFocusRequest } from './focus-moves';
 import { requestJson } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import type { ProjectLink } from './project-links';
@@ -66,6 +67,7 @@ export function useRoutineList(cadence: string) {
   );
 
   const routinesKey = apiKey('/api/routines', cadence);
+  const key = useCreateKey();
   const routinesQuery = useApiQuery<{ routines: Routine[] }>(
     routinesKey,
     `/api/routines?cadence=${cadence}`,
@@ -137,27 +139,25 @@ export function useRoutineList(cadence: string) {
       setNotice({ kind: 'alert', text: 'Enter a routine name' });
       return;
     }
+    const body = {
+      name,
+      cadence,
+      category,
+      ...(schedule.weekdays.length > 0 ? { weekdays: schedule.weekdays } : {}),
+      ...(schedule.timesPerWeek ? { timesPerWeek: schedule.timesPerWeek } : {}),
+      ...(schedule.unit.trim() ? { unit: schedule.unit.trim() } : {}),
+      ...(schedule.unit.trim() && Number(schedule.target) > 0
+        ? { targetAmount: Number(schedule.target) }
+        : {}),
+    };
     const ok = await run(
-      () =>
-        requestJson('/api/routines', {
-          method: 'POST',
-          body: {
-            name,
-            cadence,
-            category,
-            ...(schedule.weekdays.length > 0 ? { weekdays: schedule.weekdays } : {}),
-            ...(schedule.timesPerWeek ? { timesPerWeek: schedule.timesPerWeek } : {}),
-            ...(schedule.unit.trim() ? { unit: schedule.unit.trim() } : {}),
-            ...(schedule.unit.trim() && Number(schedule.target) > 0
-              ? { targetAmount: Number(schedule.target) }
-              : {}),
-          },
-        }),
+      () => requestJson('/api/routines', { method: 'POST', body, headers: key.headersFor(body) }),
       `Added the routine '${name}' to ${addedTo}`,
       `add:${draftKey}`,
     );
     requestFocus([focusKeys.add(draftKey)]);
     if (ok) {
+      key.done();
       setDrafts((current) => ({ ...current, [draftKey]: '' }));
       setSchedules((current) => ({ ...current, [draftKey]: noSchedule }));
     }

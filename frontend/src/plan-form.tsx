@@ -19,6 +19,7 @@ import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { LabeledTextarea } from './labeled-textarea';
 import { RequestError } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { apiKey, useApiMutation } from './lib/query';
 import { errorText } from './lib/use-notice';
 import {
@@ -86,6 +87,7 @@ export function PlanForm({
   );
   const [messages, setMessages] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
+  const key = useCreateKey();
   const save = useApiMutation<{ plan: Plan }, Fields>(
     (values) => {
       // An empty period start means the current period, which the server chooses.
@@ -101,9 +103,14 @@ export function PlanForm({
               periodStart,
             },
           }
-        : { path: plansPath, method: 'POST', body: { ...values, periodStart } };
+        : {
+            path: plansPath,
+            method: 'POST',
+            body: { ...values, periodStart },
+            headers: key.headersFor({ ...values, periodStart }),
+          };
     },
-    { invalidate: [apiKey(plansPath)] },
+    { invalidate: [apiKey(plansPath)], onSuccess: key.done },
   );
 
   const change = <K extends FieldName>(name: K, value: Fields[K]) => {

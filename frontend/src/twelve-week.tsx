@@ -11,6 +11,7 @@ import { Spinner } from './components/ui/spinner';
 import { useFocusRequest } from './focus-moves';
 import { GoalRoutineLinks, type LinkedRoutine } from './goal-routine-links';
 import { LabeledTextarea } from './labeled-textarea';
+import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
@@ -203,6 +204,7 @@ function CurrentGoals({
   const { notice, status, error, clear } = useNotice();
   const { goals } = data.current;
   const write = useGoalsWrite();
+  const key = useCreateKey();
   const { beginChange, requestFocus } = useFocusRequest(() => !busy);
   // Link panels left open, whose ticks go with the goal if it disappears.
   const openPanels = useRef(new Map<number, string>());
@@ -271,11 +273,14 @@ function CurrentGoals({
       requestFocus([focusKeys.add]);
       return;
     }
+    const body = { title };
     const ok = await run(
-      () => write.mutateAsync({ path: goalsPath, method: 'POST', body: { title } }),
+      () =>
+        write.mutateAsync({ path: goalsPath, method: 'POST', body, headers: key.headersFor(body) }),
       `Added the goal '${title}'`,
       'add',
     );
+    if (ok) key.done();
     requestFocus([focusKeys.add]);
     // Anything typed while this was saving is the next goal; keep it.
     if (ok) setDraft((current) => (current.trim() === title ? '' : current));
