@@ -1,8 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { preloadPages } from './pages';
 import { findLive } from './test/live';
+
+// The pages are lazy chunks (#401); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 const emptyChecklist = {
   date: '2026-10-26',

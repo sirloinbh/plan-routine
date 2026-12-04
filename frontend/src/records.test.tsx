@@ -1,12 +1,18 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { weekdayDate } from './format-date';
 import { formatDate } from './lib/format';
+import { preloadPages } from './pages';
 import { Records } from './records';
 import { findLive, getLive, queryLive } from './test/live';
 import { render } from './test/render';
 import { takeUnexpected, unexpectedRequest } from './test/unexpected-request';
+
+// The pages are lazy chunks (#401); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 const today = '2026-10-22';
 
