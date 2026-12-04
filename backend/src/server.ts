@@ -6,6 +6,7 @@ import { startReminderScheduler } from './reminder.js';
 import { closeOnSignals } from './shutdown.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
+import { schedulePurge } from './standard/idempotency.js';
 import { createSender, type SendPush, vapidFromEnv } from './standard/web-push.js';
 
 const port = Number(process.env.PORT ?? 3107);
@@ -35,6 +36,8 @@ const server = createApp(pool, {
   sendPush: send,
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 closeOnSignals(server, pool);
+// #1471 Stored Idempotency-Key answers expire after a day; this deletes them every few hours.
+schedulePurge(pool);
 
 // The evening reminder runs in this process.
 if (send) {
