@@ -1,5 +1,5 @@
 {
-  "centralSha": "601c360d7bdf4d166664640d1c0ca0949dd86857",
+  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "a3b98747092e2a4dad49bb7474ba5808176deabace8c665a9c1344a19dd3163f",
+      "sha256": "c925f5e646b00bb6ab9d2644b45900179bec53d5b25eeceea2915e2a09c460a1",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -356,7 +356,7 @@
     },
     "backend/src/standard/web-push.ts": {
       "mode": "full",
-      "sha256": "85f41bf90351c020a98563e1722cc1dc6a8d1a2800c39119455ab92731e6fdf7",
+      "sha256": "2dfefeedf3beeb9219ee12ca5481fe2731402b321cb88837fb03e09ad35cc3bf",
       "source": "templates/web-push/backend/src/standard/web-push.ts"
     },
     "backend/test/standard-api.test.ts": {
@@ -1523,7 +1523,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "16c0278ef6996850c01fd37ed8b47bbd14bbfc450e6a17b99c5b72ca50b69662",
+      "sha256": "3d92c4654b22e7dd8920a9308337fffa1c8dd738b65542701114c04898c7e840",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {

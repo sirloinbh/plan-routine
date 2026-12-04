@@ -5,7 +5,7 @@
 // it with a fake and it does not pin a web-push version. Docs: docs/web-push.md in project-standards.
 //
 //   const vapid = vapidFromEnv();                                  // VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
-//   const send = createSender(vapid, webpush);                      // import webpush from 'web-push'
+//   const send = createSender(vapid, { sendNotification, setVapidDetails });  // import { sendNotification, setVapidDetails } from 'web-push' (no default export in ESM)
 //   registerPushRoutes(app, { db: pool, vapid, send });             // under /api, so app.use('/api', auth) guards them
 //   const result = await sendToAll(pool, send, { title: 'Routines', body: '2 left today', url: '/' });
 import type { Express, Request, Response } from 'express';
