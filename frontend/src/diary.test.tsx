@@ -369,7 +369,7 @@ describe('showing and saving an entry', () => {
     expect(body).not.toHaveAttribute('maxlength');
     const tooLong = 'a'.repeat(5001);
     await type('Looking back on the day', tooLong);
-    expect(screen.getByText('5001/5000')).toBeInTheDocument();
+    expect(screen.getByText(/^5001\/5000/)).toBeInTheDocument();
     press('Save');
     await flush();
     expect(api.writes).toHaveLength(1);
@@ -581,8 +581,10 @@ describe('a refused save', () => {
     press('Save');
     await flush();
     expect(getLive('alert')).toHaveTextContent('Regrets must be 1000 characters or fewer');
+    // The server named no field. Only the note that is over its own limit is marked, by the kit Textarea.
+    const regrets = await field('What could be better (optional)');
     for (const textbox of screen.getAllByRole('textbox')) {
-      expect(textbox).not.toHaveAttribute('aria-invalid');
+      if (textbox !== regrets) expect(textbox).not.toHaveAttribute('aria-invalid');
     }
     expect(save).toHaveFocus();
   });
