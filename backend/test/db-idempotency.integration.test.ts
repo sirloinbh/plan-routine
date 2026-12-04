@@ -10,7 +10,7 @@ const creates: { path: string; table: string; column: string; body: (n: string) 
     path: '/api/routines',
     table: 'routines',
     column: 'name',
-    body: (n) => ({ name: n, cadence: 'daily' }),
+    body: (n) => ({ name: n, cadence: 'daily', category: 'wake' }),
   },
   { path: '/api/goals', table: 'plans', column: 'title', body: (n) => ({ title: n }) },
   {
