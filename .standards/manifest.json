@@ -1,5 +1,5 @@
 {
-  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
+  "centralSha": "5b2da49aa86fc51d3c5370bb7ffb2f73972e637b",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -301,7 +301,7 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "7cb3e8eb7a319c56d5d89575dbbda06489bc5970b6c8f3ee1f9a1bfa312600e8",
+      "sha256": "25c5e3ae261b48d66f50f4445771ed3c46fd6d48a759fd76c4fd8608856e9db3",
       "source": "templates/app/backend/src/standard/auth.ts"
     },
     "backend/src/standard/db.ts": {
@@ -401,7 +401,7 @@
     },
     "CONTRIBUTING.md": {
       "mode": "full",
-      "sha256": "3f89241e55fd7dbffe9f95481b2ed005f5b669493ff1632e705294afdecb128a",
+      "sha256": "253ea4ad0482faa73c089c9f63d57497bd1f07455c90c47e4c8eab554340d8ea",
       "source": "templates/app/CONTRIBUTING.md.tmpl"
     },
     "database/.gitignore": {
@@ -481,7 +481,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "62b58adeffd198fbaaa9bf2ff84322ef3550652885cac00c0185498b806105af",
+      "sha256": "f40bec531e0413eebd39713ec6aaa15fce0dc8d4da067c440f1ea9ccad52bece",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
