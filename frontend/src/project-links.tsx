@@ -8,6 +8,7 @@ import { Input } from './components/ui/input';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { useFocusRequest } from './focus-moves';
+import { useCreateKey } from './lib/create-key';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
 
@@ -48,6 +49,7 @@ export function ProjectLinks() {
   const queryClient = useQueryClient();
   // A change that succeeds loads the list again before it ends; one that fails loads it again here,
   // since a refused change usually means the list moved on.
+  const key = useCreateKey();
   const write = useApiMutation<unknown, ApiRequest>((request) => request, {
     invalidate: [projectsKey],
   });
@@ -77,12 +79,20 @@ export function ProjectLinks() {
       requestFocus([name.trim() ? keys.url : keys.name]);
       return;
     }
+    const body = { name, url };
     const ok = await run(
-      () => write.mutateAsync({ path: '/api/project-links', method: 'POST', body: { name, url } }),
+      () =>
+        write.mutateAsync({
+          path: '/api/project-links',
+          method: 'POST',
+          body,
+          headers: key.headersFor(body),
+        }),
       `Added the project '${name.trim()}'`,
       'add',
     );
     if (ok) {
+      key.done();
       setName('');
       setUrl('');
     }

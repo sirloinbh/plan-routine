@@ -32,7 +32,14 @@ export async function withApi(
   run: (
     call: (
       path: string,
-      request?: { method: string; body?: unknown; raw?: string; contentType?: string },
+      request?: {
+        method: string;
+        body?: unknown;
+        raw?: string;
+        contentType?: string;
+        /** Extra request headers, for example an `Idempotency-Key`. */
+        headers?: Record<string, string>;
+      },
     ) => Promise<{
       status: number;
       data: Record<string, unknown>;
@@ -50,8 +57,11 @@ export async function withApi(
         method: request?.method,
         headers:
           request?.body === undefined && request?.raw === undefined
-            ? undefined
-            : { 'Content-Type': request.contentType ?? 'application/json' },
+            ? request?.headers
+            : {
+                'Content-Type': request.contentType ?? 'application/json',
+                ...request.headers,
+              },
         body:
           request?.raw ?? (request?.body === undefined ? undefined : JSON.stringify(request.body)),
       });

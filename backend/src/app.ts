@@ -21,6 +21,7 @@ import { routineAnchorDate } from './routines.js';
 import { searchRoutes } from './search-routes.js';
 import { setInt8Parser } from './standard/db.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
@@ -71,15 +72,17 @@ export function createApp(
   app.use('/api', checkRoutes(pool, today));
   app.use('/api/diary', diaryRoutes(pool, today));
   app.use('/api/export', exportRoutes(pool, today));
-  app.use('/api/goals', goalRoutes(pool, today));
-  app.use('/api/mandalarts', mandalartRoutes(pool));
+  // The create routes take an Idempotency-Key (#405): a repeated key answers with the first result.
+  const once = idempotent(pool);
+  app.use('/api/goals', once, goalRoutes(pool, today));
+  app.use('/api/mandalarts', once, mandalartRoutes(pool));
   app.use('/api/mood-stats', moodStatsRoutes(pool, today));
-  app.use('/api/plans', planRoutes(pool, today));
-  app.use('/api/project-links', projectLinkRoutes(pool));
+  app.use('/api/plans', once, planRoutes(pool, today));
+  app.use('/api/project-links', once, projectLinkRoutes(pool));
   app.use('/api/push', pushRoutes(pool, options.vapid, options.sendPush));
   app.use('/api/records', recordRoutes(pool, today));
   app.use('/api/stats', statsRoutes(pool, today));
-  app.use('/api/routines', routineRoutes(pool, today));
+  app.use('/api/routines', once, routineRoutes(pool, today));
   app.use('/api/search', searchRoutes(pool));
   app.use('/api/weekly-review', weeklyReviewRoutes(pool, today));
   // #392: the Level menu (central module, project-standards#1268).

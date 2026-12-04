@@ -17,6 +17,7 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
+import { useCreateKey } from './lib/create-key';
 import { type ApiRequest, useApiMutation } from './lib/query';
 import { errorText } from './lib/use-notice';
 import {
@@ -41,9 +42,15 @@ export function NewMandalartDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState<string | undefined>(undefined);
+  const key = useCreateKey();
   const create = useApiMutation<{ mandalart: Mandalart }, string>(
-    (value) => ({ path: '/api/mandalarts', method: 'POST', body: { title: value } }),
-    { invalidate: [mandalartsKey] },
+    (value) => ({
+      path: '/api/mandalarts',
+      method: 'POST',
+      body: { title: value },
+      headers: key.headersFor({ title: value }),
+    }),
+    { invalidate: [mandalartsKey], onSuccess: key.done },
   );
   const submit = async (event: FormEvent) => {
     event.preventDefault();
