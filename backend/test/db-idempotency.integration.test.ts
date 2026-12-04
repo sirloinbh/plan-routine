@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { purgeExpiredKeys } from '../src/standard/idempotency.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
 
@@ -73,3 +74,29 @@ for (const create of creates) {
       }),
   );
 }
+
+// #1471 The purge deletes expired answers and keeps the live ones.
+test('purgeExpiredKeys deletes the expired answers and keeps the others', { skip: !url }, () =>
+  withClient(async (client) => {
+    const mark = `purge-test-${Date.now()}`;
+    try {
+      await client.query(
+        `INSERT INTO idempotency_keys (user_id, scope, key, request_hash, status, body, expires_at)
+         VALUES ('u', 'POST /x', $1, 'h', 201, '{}', now() - interval '1 hour'),
+                ('u', 'POST /x', $2, 'h', 201, '{}', now() + interval '1 hour')`,
+        [`${mark}-old`, `${mark}-new`],
+      );
+      await purgeExpiredKeys(client);
+      const { rows } = await client.query<{ key: string }>(
+        'SELECT key FROM idempotency_keys WHERE key LIKE $1',
+        [`${mark}%`],
+      );
+      assert.deepEqual(
+        rows.map((row) => row.key),
+        [`${mark}-new`],
+      );
+    } finally {
+      await client.query('DELETE FROM idempotency_keys WHERE key LIKE $1', [`${mark}%`]);
+    }
+  }),
+);
