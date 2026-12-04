@@ -1,4 +1,13 @@
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { formatDate } from './lib/format';
@@ -70,39 +79,40 @@ export function MoodStats() {
             <CardTitle>Last {weeks.length} weeks</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-body-sm">
-                <thead>
-                  <tr className="text-left text-caption text-muted-foreground">
-                    <th scope="col" className="py-1 pr-3 font-normal">
-                      Week
-                    </th>
-                    <th scope="col" className="px-3 py-1 text-right font-normal">
+            <div>
+              <Table label="Routines done, mood and energy by week">
+                <TableCaption className="sr-only">
+                  Routines done, mood and energy by week
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Week</TableHead>
+                    <TableHead scope="col" numeric>
                       Daily routines done
-                    </th>
-                    <th scope="col" className="px-3 py-1 text-right font-normal">
+                    </TableHead>
+                    <TableHead scope="col" numeric>
                       Mood
-                    </th>
-                    <th scope="col" className="py-1 pl-3 text-right font-normal">
+                    </TableHead>
+                    <TableHead scope="col" numeric>
                       Energy
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {rows.map((week) => (
-                    <tr key={week.start}>
-                      <th scope="row" className="py-2 pr-3 text-left font-normal">
+                    <TableRow key={week.start}>
+                      <TableHead scope="row">
                         {formatDate(week.start, 'short')} – {formatDate(week.end, 'short')}
-                      </th>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      </TableHead>
+                      <TableCell numeric>
                         {week.total === 0 ? '–' : `${percent(week.checked, week.total)}%`}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{score(week.mood)}</td>
-                      <td className="py-2 pl-3 text-right tabular-nums">{score(week.energy)}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell numeric>{score(week.mood)}</TableCell>
+                      <TableCell numeric>{score(week.energy)}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>
