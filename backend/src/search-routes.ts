@@ -2,12 +2,13 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { searchRecords } from './data/search.js';
+
 // The top bar search over this app's records (project-standards docs/directory-rules.md, "Content search").
 // `GET /api/search?q=` answers { results } with at most 20 records, newest first: diary entries, plans
 // (12-week goals are plans), mandalarts and routines. A record matches when every word of the query appears, ignoring case,
 // in its text.
 
-const MAX_RESULTS = 20;
 const MAX_QUERY_LENGTH = 100;
 const MAX_TITLE_LENGTH = 80;
 
@@ -38,40 +39,11 @@ export const wordPatterns = (query: string) =>
     .filter(Boolean)
     .map((word) => `%${word.replace(/[\\%_]/g, '\\$&')}%`);
 
-// Each branch: a sort time, a title, the screen path, a snippet and the text the words are looked up in.
-// The diary opens on the day it is asked for, so an entry opens the diary page (today); the snippet names its date.
-const BRANCHES = `
-  SELECT updated_at AS recorded, 'd' || entry_date AS key,
-         left(regexp_replace(body, '\\s+', ' ', 'g'), 80) AS title, '/diary' AS path,
-         'Diary · ' || entry_date AS snippet,
-         concat_ws(' ', body, good_note, regret_note, tomorrow_note) AS haystack
-    FROM diary_entries
-  UNION ALL
-  SELECT updated_at, 'p' || id, title,
-         CASE horizon WHEN 'twelve_week' THEN '/twelve-week' ELSE '/plans' END,
-         'Plan · ' || replace(horizon, '_', '-') || ' · ' || period_start,
-         concat_ws(' ', title, description, review_note)
-    FROM plans
-  UNION ALL
-  SELECT m.updated_at, 'm' || m.id, m.title, '/mandalarts/' || m.id, 'Mandalart',
-         concat_ws(' ', m.title, (SELECT string_agg(c.text, ' ') FROM mandalart_cells c WHERE c.mandalart_id = m.id))
-    FROM mandalarts m
-  UNION ALL
-  SELECT updated_at, 'r' || id, name, '/routines', 'Routine · ' || replace(cadence, '_', '-'), name
-    FROM routines WHERE archived_at IS NULL`;
-
-type Row = { title: string; path: string; snippet: string };
-
 export function searchRoutes(pool: Pool) {
   const router = Router();
   router.get('/', async (req, res) => {
     const { q } = searchQuery.parse(req.query);
-    const { rows } = await pool.query<Row>(
-      `SELECT title, path, snippet FROM (${BRANCHES}) AS records
-        WHERE haystack ILIKE ALL ($1::text[])
-        ORDER BY recorded DESC, key DESC LIMIT ${MAX_RESULTS}`,
-      [wordPatterns(q)],
-    );
+    const rows = await searchRecords(pool, wordPatterns(q));
     res.json({
       results: rows.map((row) => ({
         title:
