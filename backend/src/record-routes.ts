@@ -2,8 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { dailyRoutineOn } from './day-records.js';
-import { entryColumns } from './diary-routes.js';
+import { findDayDiary, listDayRoutines, listMonthDays } from './data/records.js';
 import { addDays, calendarDate, shiftMonth } from './periods.js';
 import { fromEarliestDate } from './request-input.js';
 import { HttpError } from './standard/http.js';
@@ -34,23 +33,7 @@ export function recordRoutes(pool: Pool, today: () => string) {
     const firstDay = `${month}-01`;
     if (firstDay < earliestDate) throw new HttpError(400, earlyRecords);
     const lastDay = addDays(`${shiftMonth(month, 1)}-01`, -1);
-    const { rows } = await pool.query(
-      `SELECT days.date,
-         (SELECT count(*)::int FROM routines WHERE ${dailyRoutineOn('routines', 'days.date')}
-            AND NOT EXISTS (
-              SELECT 1 FROM routine_skips
-              WHERE routine_skips.routine_id = routines.id AND routine_skips.period_start = days.date
-            )) AS total,
-         (SELECT count(*)::int FROM routine_checks
-          JOIN routines ON routines.id = routine_checks.routine_id
-          WHERE routines.cadence = 'daily' AND routine_checks.period_start = days.date) AS checked,
-         EXISTS (SELECT 1 FROM diary_entries WHERE entry_date = days.date) AS "hasDiary"
-       FROM (
-         SELECT generate_series($1::date, $2::date, interval '1 day')::date AS date
-       ) AS days
-       ORDER BY days.date`,
-      [firstDay, lastDay < current ? lastDay : current],
-    );
+    const rows = await listMonthDays(pool, firstDay, lastDay < current ? lastDay : current);
     const previous = shiftMonth(month, -1);
     res.json({
       today: current,
@@ -67,43 +50,17 @@ export function recordRoutes(pool: Pool, today: () => string) {
     const current = today();
     if (date > current) throw new HttpError(400, 'Records for a future date cannot be viewed');
     if (date < earliestDate) throw new HttpError(400, earlyRecords);
-    const routines = await pool.query<{ checked: boolean; skipped: boolean }>(
-      `SELECT routines.id, routines.name, routines.cadence, routines.category,
-         routines.sort_order AS "sortOrder",
-         routines.archived_at IS NOT NULL AS archived,
-         EXISTS (
-           SELECT 1 FROM routine_checks
-           WHERE routine_checks.routine_id = routines.id AND routine_checks.period_start = $1
-         ) AS checked,
-         routines.unit,
-         CASE WHEN routines.unit IS NULL THEN NULL ELSE (
-           SELECT c.amount FROM routine_checks c
-           WHERE c.routine_id = routines.id AND c.period_start = $1
-         ) END AS amount,
-         EXISTS (
-           SELECT 1 FROM routine_skips
-           WHERE routine_skips.routine_id = routines.id AND routine_skips.period_start = $1
-         ) AS skipped,
-         (SELECT s.reason FROM routine_skips s
-          WHERE s.routine_id = routines.id AND s.period_start = $1) AS "skipReason"
-       FROM routines
-       WHERE ${dailyRoutineOn('routines', '$1::date')}
-       ORDER BY routines.category, routines.sort_order, routines.id`,
-      [date],
-    );
-    const diary = await pool.query(
-      `SELECT ${entryColumns} FROM diary_entries WHERE entry_date = $1`,
-      [date],
-    );
+    const routines = await listDayRoutines(pool, date);
+    const diary = await findDayDiary(pool, date);
     res.json({
       date,
       today: current,
       progress: {
-        checked: routines.rows.filter((routine) => routine.checked).length,
-        total: routines.rows.filter((routine) => !routine.skipped).length,
+        checked: routines.filter((routine) => routine.checked).length,
+        total: routines.filter((routine) => !routine.skipped).length,
       },
-      routines: routines.rows,
-      diary: diary.rows[0] ?? null,
+      routines: routines,
+      diary: diary ?? null,
     });
   });
 

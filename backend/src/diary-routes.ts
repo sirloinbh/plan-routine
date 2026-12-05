@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { dailyRoutineOn } from './day-records.js';
+import { entryColumns, findDiaryEntry, listDiaryRoutines, saveDiaryEntry } from './data/diary.js';
 import { addDays, calendarDate } from './periods.js';
 import { badRequest, fromEarliestDate, noNul, nulMessage, requestBody } from './request-input.js';
 import { HttpError } from './standard/http.js';
@@ -11,8 +11,8 @@ import { HttpError } from './standard/http.js';
 // needs a floor. A floor this early is out of the way of any real diary.
 const earliestDate = '2000-01-01';
 
-export const entryColumns = `entry_date AS date, body, good_note AS "goodNote",
-  regret_note AS "regretNote", tomorrow_note AS "tomorrowNote", mood, energy`;
+// Other modules still import it from here.
+export { entryColumns };
 
 export const diaryQuery = z.object({ date: calendarDate.optional() });
 const diaryParams = z.object({ date: calendarDate });
@@ -73,35 +73,14 @@ export function diaryRoutes(pool: Pool, today: () => string) {
     const target = date ?? current;
     const rangeError = dateRangeError(target, current);
     if (rangeError) throw new HttpError(400, rangeError);
-    const entry = await pool.query(
-      `SELECT ${entryColumns} FROM diary_entries WHERE entry_date = $1`,
-      [target],
-    );
-    // The routines of that day and their checks, to help write the feedback. Read here rather than
-    // through /api/checklist, which only answers for recent dates.
-    const routines = await pool.query<{ checked: boolean; skipped: boolean }>(
-      `SELECT routines.id, routines.name, routines.category,
-         EXISTS (
-           SELECT 1 FROM routine_checks
-           WHERE routine_checks.routine_id = routines.id AND routine_checks.period_start = $1
-         ) AS checked,
-         EXISTS (
-           SELECT 1 FROM routine_skips
-           WHERE routine_skips.routine_id = routines.id AND routine_skips.period_start = $1
-         ) AS skipped,
-         (SELECT s.reason FROM routine_skips s
-          WHERE s.routine_id = routines.id AND s.period_start = $1) AS "skipReason"
-       FROM routines
-       WHERE ${dailyRoutineOn('routines', '$1::date')}
-       ORDER BY routines.category, routines.sort_order, routines.id`,
-      [target],
-    );
+    const entry = await findDiaryEntry(pool, target);
+    const routines = await listDiaryRoutines(pool, target);
     const neighbour = (days: number) => {
       const other = addDays(target, days);
       return dateRangeError(other, current) ? null : other;
     };
     // A routine skipped that day (#243) is left out of the total, as on the records page and the stats.
-    const counted = routines.rows.filter((routine) => !routine.skipped);
+    const counted = routines.filter((routine) => !routine.skipped);
     res.json({
       date: target,
       today: current,
@@ -111,8 +90,8 @@ export function diaryRoutes(pool: Pool, today: () => string) {
         checked: counted.filter((routine) => routine.checked).length,
         total: counted.length,
       },
-      routines: routines.rows,
-      entry: entry.rows[0] ?? null,
+      routines: routines,
+      entry: entry ?? null,
     });
   });
 
@@ -122,29 +101,7 @@ export function diaryRoutes(pool: Pool, today: () => string) {
     const rangeError = dateRangeError(date, today());
     if (rangeError) throw new HttpError(400, rangeError);
     const input = diaryInput.parse(requestBody(req.body));
-    const { rows } = await pool.query(
-      `INSERT INTO diary_entries (entry_date, body, good_note, regret_note, tomorrow_note, mood, energy)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (entry_date) DO UPDATE SET
-         body = EXCLUDED.body,
-         good_note = EXCLUDED.good_note,
-         regret_note = EXCLUDED.regret_note,
-         tomorrow_note = EXCLUDED.tomorrow_note,
-         mood = EXCLUDED.mood,
-         energy = EXCLUDED.energy,
-         updated_at = now()
-       RETURNING ${entryColumns}`,
-      [
-        date,
-        input.body,
-        input.goodNote,
-        input.regretNote,
-        input.tomorrowNote,
-        input.mood,
-        input.energy,
-      ],
-    );
-    res.json({ entry: rows[0] });
+    res.json({ entry: await saveDiaryEntry(pool, date, input) });
   });
 
   return router;
