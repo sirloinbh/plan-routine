@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { downloadBlob } from './components/file-field/download-blob';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { Input } from './components/ui/input';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { useNotice } from './lib/use-notice';
@@ -69,6 +70,35 @@ export function ExportSection() {
     }
   };
 
+  const restoreFile = useRef<HTMLInputElement>(null);
+  const [confirmation, setConfirmation] = useState('');
+
+  // #406: replaces every row with the file's, so the user types RESTORE first.
+  const restore = async () => {
+    const file = restoreFile.current?.files?.[0];
+    if (busy || !file || confirmation !== 'RESTORE') return;
+    setBusy('restore');
+    clear();
+    try {
+      const response = await fetch('/api/export/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: await file.text(),
+      });
+      if (!response.ok) {
+        error(await failure(response));
+        return;
+      }
+      status('Restored. Reload the page to see the restored data');
+      setConfirmation('');
+      if (restoreFile.current) restoreFile.current.value = '';
+    } catch {
+      error('Cannot reach the server');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <Card role="region" aria-label="Download your data">
       <CardHeader>
@@ -93,6 +123,36 @@ export function ExportSection() {
               {file.label}
             </Button>
           ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-body-sm font-semibold">Restore from a JSON file</p>
+          <p className="text-body-sm">
+            This <strong>replaces all your data</strong> with the file&apos;s. Download a copy
+            first. Type <code>RESTORE</code> to confirm.
+          </p>
+          <Input
+            ref={restoreFile}
+            type="file"
+            accept="application/json,.json"
+            aria-label="JSON file to restore"
+          />
+          <Input
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+            aria-label="Type RESTORE to confirm"
+            autoComplete="off"
+          />
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy !== null || confirmation !== 'RESTORE'}
+              onClick={() => void restore()}
+            >
+              {busy === 'restore' && <Spinner size="sm" label="Restoring" />}
+              Restore
+            </Button>
+          </div>
         </div>
         <Notice notice={notice} />
       </CardContent>

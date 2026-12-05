@@ -7,7 +7,7 @@ import { z } from 'zod/v4';
 import { tools } from './ai-tools.js';
 import { checkRoutes } from './check-routes.js';
 import { diaryRoutes } from './diary-routes.js';
-import { exportRoutes } from './export-routes.js';
+import { exportImportRoute, exportRoutes } from './export-routes.js';
 import { goalRoutes } from './goal-routes.js';
 import { mandalartRoutes } from './mandalart-routes.js';
 import { moodStatsRoutes } from './mood-stats-routes.js';
@@ -57,6 +57,8 @@ export function createApp(
   // #126: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
+  // A restore carries a whole export, so it has its own larger limit and is mounted before the 256kb parser.
+  app.use('/api/export/import', exportImportRoute(pool));
   app.use(express.json({ limit: '256kb' }));
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');

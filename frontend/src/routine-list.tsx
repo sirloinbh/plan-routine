@@ -2,25 +2,23 @@ import { Button } from './components/ui/button';
 import { Combobox } from './components/ui/combobox';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
+import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { usedValues } from './lib/used-values';
 import { amountText, fullWeekdayNames, scheduleText, weekdayNames } from './routine-schedule';
 import type { Routine } from './routines';
 import { noSchedule, type RoutineList, type RoutineNotice } from './use-routine-list';
 
+/** The routine screens' own message state shown through the shared Notice (#1460). */
 export function RoutineNotices({ notice }: { notice: RoutineNotice }) {
   return (
-    <>
-      {/* Live regions stay mounted so screen readers announce the first message too. */}
-      <div role="status" aria-live="polite">
-        {notice?.kind === 'status' && (
-          <p className="text-body-sm text-muted-foreground">{notice.text}</p>
-        )}
-      </div>
-      <div role="alert">
-        {notice?.kind === 'alert' && <p className="text-body-sm text-destructive">{notice.text}</p>}
-      </div>
-    </>
+    <Notice
+      notice={
+        notice
+          ? { kind: notice.kind === 'alert' ? 'error' : 'status', text: notice.text }
+          : undefined
+      }
+    />
   );
 }
 

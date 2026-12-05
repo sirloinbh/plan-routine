@@ -70,3 +70,45 @@ test('an unreachable server is reported and the buttons work again', async () =>
   expect(await screen.findByText('Cannot reach the server')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Checks (CSV)' })).toBeEnabled();
 });
+
+const jsonFile = (content: string) => {
+  const created = new File([content], 'export.json', { type: 'application/json' });
+  Object.defineProperty(created, 'text', { value: () => Promise.resolve(content) });
+  return created;
+};
+
+test('a restore needs RESTORE typed, then sends the file and reports the result', async () => {
+  setup(() => Promise.resolve({ ok: true, status: 200, headers: new Headers() }));
+  render(<ExportSection />);
+  const content = '{"version":1,"tables":{}}';
+  fireEvent.change(screen.getByLabelText('JSON file to restore'), {
+    target: { files: [jsonFile(content)] },
+  });
+  const button = screen.getByRole('button', { name: 'Restore' });
+  expect(button).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Type RESTORE to confirm'), {
+    target: { value: 'RESTORE' },
+  });
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/export/import',
+      expect.objectContaining({ method: 'POST', body: content }),
+    ),
+  );
+  await waitFor(() => expect(getLive('status')).toHaveTextContent('Restored'));
+});
+
+test('a refused restore shows the server message', async () => {
+  setup(() => refusal(400, { error: 'Unknown table "x"' }));
+  render(<ExportSection />);
+  fireEvent.change(screen.getByLabelText('JSON file to restore'), {
+    target: { files: [jsonFile('{}')] },
+  });
+  fireEvent.change(screen.getByLabelText('Type RESTORE to confirm'), {
+    target: { value: 'RESTORE' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  await waitFor(() => expect(getLive('alert')).toHaveTextContent('Unknown table "x"'));
+});

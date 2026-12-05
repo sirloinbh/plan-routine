@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 
 import { periodsQuery } from './app.js';
 import { checkInput, checklistQuery, skipInput } from './check-routes.js';
+import { backupFile } from './data/export-import.js';
 import { diaryInput, diaryQuery } from './diary-routes.js';
 import { goalInput, reviewsInput, routineLinksInput } from './goal-routes.js';
 import { mandalartCellsInput, mandalartTitleInput } from './mandalart-routes.js';
@@ -232,6 +233,13 @@ export const operations: Record<string, Operation> = {
     summary:
       'Download every table (found at request time, migration bookkeeping left out) as one versioned JSON file; real data, never cached',
     status: [200],
+  },
+  'POST /api/export/import': {
+    body: ['ExportFile', backupFile],
+    summary:
+      'Restore a file made by GET /api/export: replaces every table in one transaction and restarts the id sequences; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400)',
+    status: [200, 400],
+    response: ['ExportRestored', z.object({ restored: z.record(z.string(), z.number()) })],
   },
   'GET /api/export/checks.csv': {
     summary: 'Download the routine checks as UTF-8 CSV, formula-like cells neutralized',
