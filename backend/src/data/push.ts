@@ -1,4 +1,4 @@
-import { dailyRoutineOn } from '../day-records.js';
+import { dailyRoutineOn } from './day-records.js';
 import type { Db } from './routines.js';
 
 // Queries for the push reminder: its settings in app_settings, the subscription count and the daily "already handled"

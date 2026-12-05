@@ -1,4 +1,4 @@
-import { dailyRoutineOn } from '../day-records.js';
+import { dailyRoutineOn } from './day-records.js';
 import type { Db } from './routines.js';
 
 export type DayRow = { date: string; checked: number; total: number };

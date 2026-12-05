@@ -56,7 +56,7 @@ const amountWeeks = 8;
 const amountFourWeeks = 6;
 const trendFourWeeks = 6;
 
-// The same rule as "routines of that day" on the records page (day-records.ts), for any period: a
+// The same rule as "routines of that day" on the records page (data/day-records.ts), for any period: a
 // check always counts; otherwise the routine must have been there through the end of the period.
 // A period still running is not a miss yet, so it counts only once done. A skipped period (checked and
 // skipped never both hold) is shown as skipped and left out of both counts.
