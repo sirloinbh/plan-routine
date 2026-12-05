@@ -1,3 +1,4 @@
+import { dailyFigures } from './data/today.js';
 import type { Db } from './routine-routes.js';
 
 // The `today_summary` tool (project-standards#1312, docs/ai-tools.md): one day's figures for the home screen.
@@ -17,15 +18,5 @@ export function formatTodaySummary(date: string, f: TodayFigures) {
 }
 
 export async function todaySummary(db: Db, date: string) {
-  const row = (
-    await db.query(
-      `SELECT COUNT(*)::int AS total,
-              COUNT(c.routine_id)::int AS checked
-       FROM routines r
-       LEFT JOIN routine_checks c ON c.routine_id = r.id AND c.period_start = $1
-       WHERE r.cadence = 'daily' AND r.archived_at IS NULL`,
-      [date],
-    )
-  ).rows[0];
-  return formatTodaySummary(date, { total: row.total, checked: row.checked });
+  return formatTodaySummary(date, await dailyFigures(db, date));
 }

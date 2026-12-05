@@ -1,7 +1,15 @@
 // The evening reminder (#308): the setting, the routines to remind about, the daily send and the in-process scheduler.
 import type { Pool } from 'pg';
 
-import { dailyRoutineOn } from './day-records.js';
+import {
+  claimDay,
+  lastSentDay,
+  listUncheckedNames,
+  readSettingRows,
+  reminderOnKey,
+  reminderTimeKey,
+  writeReminderRows,
+} from './data/push.js';
 import { serviceDate, serviceTimeZone } from './standard/http.js';
 import {
   listSubscriptions,
@@ -12,51 +20,25 @@ import {
 
 export const defaultReminderTime = '21:00';
 export const reminderTimePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-const onKey = 'reminder_on';
-const timeKey = 'reminder_time';
-const lastSentKey = 'reminder_last_sent';
 
 export type ReminderSetting = { reminderOn: boolean; reminderTime: string };
 
 export async function readReminderSetting(pool: Pick<Pool, 'query'>): Promise<ReminderSetting> {
-  const { rows } = await pool.query<{ key: string; value: string }>(
-    'SELECT key, value FROM app_settings WHERE key = ANY($1::text[])',
-    [[onKey, timeKey]],
-  );
+  const rows = await readSettingRows(pool, [reminderOnKey, reminderTimeKey]);
   const value = (key: string) => rows.find((row) => row.key === key)?.value;
-  const time = value(timeKey);
+  const time = value(reminderTimeKey);
   return {
-    reminderOn: value(onKey) === 'true',
+    reminderOn: value(reminderOnKey) === 'true',
     reminderTime: time && reminderTimePattern.test(time) ? time : defaultReminderTime,
   };
 }
 
-export async function writeReminderSetting(pool: Pick<Pool, 'query'>, setting: ReminderSetting) {
-  await pool.query(
-    `INSERT INTO app_settings (key, value) VALUES ($1, $2), ($3, $4)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-    [onKey, String(setting.reminderOn), timeKey, setting.reminderTime],
-  );
-}
+export const writeReminderSetting = (pool: Pick<Pool, 'query'>, setting: ReminderSetting) =>
+  writeReminderRows(pool, setting.reminderOn, setting.reminderTime);
 
 /** Today's daily routines that are due, not checked and not skipped (a skipped one is not "unchecked"), in list order. */
-export async function uncheckedToday(pool: Pick<Pool, 'query'>, today: string) {
-  const { rows } = await pool.query<{ name: string }>(
-    `SELECT routines.name FROM routines
-     WHERE ${dailyRoutineOn('routines', '$1::date')}
-       AND NOT EXISTS (
-         SELECT 1 FROM routine_checks
-         WHERE routine_checks.routine_id = routines.id AND routine_checks.period_start = $1::date
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM routine_skips
-         WHERE routine_skips.routine_id = routines.id AND routine_skips.period_start = $1::date
-       )
-     ORDER BY routines.category, routines.sort_order, routines.id`,
-    [today],
-  );
-  return rows.map((row) => row.name);
-}
+export const uncheckedToday = (pool: Pick<Pool, 'query'>, today: string) =>
+  listUncheckedNames(pool, today);
 
 const listedNames = 5;
 
@@ -102,26 +84,14 @@ export async function runReminder(
   if (!setting.reminderOn) return { status: 'off' };
   if (serviceTime(now) < setting.reminderTime) return { status: 'early' };
   const today = serviceDate(now);
-  const { rows: handled } = await pool.query<{ value: string }>(
-    'SELECT value FROM app_settings WHERE key = $1',
-    [lastSentKey],
-  );
-  if (handled[0]?.value === today) return { status: 'already-handled' };
+  if ((await lastSentDay(pool)) === today) return { status: 'already-handled' };
   // #322: the day is claimed only when there is something to send to someone. A device subscribed or a routine left
   // open later that evening (the reminder was turned on after its time) still gets the reminder.
   const names = await uncheckedToday(pool, today);
   if (names.length === 0) return { status: 'nothing-to-remind' };
   const devices = await listSubscriptions(pool);
   if (devices.length === 0) return { status: 'no-devices' };
-  // The row only changes when the day differs, so exactly one caller gets it back.
-  const claimed = await pool.query(
-    `INSERT INTO app_settings (key, value) VALUES ($1, $2)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
-     WHERE app_settings.value <> EXCLUDED.value
-     RETURNING value`,
-    [lastSentKey, today],
-  );
-  if (!claimed.rows[0]) return { status: 'already-handled' };
+  if (!(await claimDay(pool, today))) return { status: 'already-handled' };
   return {
     status: 'sent',
     ...(await sendToAll(pool, send, reminderMessage(names), { log })),

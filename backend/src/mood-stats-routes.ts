@@ -1,14 +1,11 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
 
-import { dailyRoutineOn } from './day-records.js';
+import { type DayRow, listDayTallies, listDiaryScores, type ScoreRow } from './data/mood-stats.js';
 import { addDays, weekStart } from './periods.js';
 
 // Twelve weeks (Sunday to Saturday, as on the stats page), the current one included.
 export const moodWeeks = 12;
-
-type DayRow = { date: string; checked: number; total: number };
-type ScoreRow = { date: string; mood: number | null; energy: number | null };
 
 export type MoodWeek = {
   start: string;
@@ -60,32 +57,11 @@ export function moodStatsRoutes(pool: Pool, today: () => string) {
   router.get('/', async (_req, res) => {
     const current = today();
     const first = addDays(weekStart(current), -7 * (moodWeeks - 1));
-    const days = await pool.query<DayRow>(
-      `SELECT days.date,
-         (SELECT count(*)::int FROM routines WHERE ${dailyRoutineOn('routines', 'days.date')}
-            AND NOT EXISTS (
-              SELECT 1 FROM routine_skips
-              WHERE routine_skips.routine_id = routines.id AND routine_skips.period_start = days.date
-            )
-            AND (days.date < $2::date OR EXISTS (
-              SELECT 1 FROM routine_checks
-              WHERE routine_checks.routine_id = routines.id AND routine_checks.period_start = days.date
-            ))) AS total,
-         (SELECT count(*)::int FROM routine_checks
-          JOIN routines ON routines.id = routine_checks.routine_id
-          WHERE routines.cadence = 'daily' AND routine_checks.period_start = days.date) AS checked
-       FROM (
-         SELECT generate_series($1::date, $2::date, interval '1 day')::date AS date
-       ) AS days
-       ORDER BY days.date`,
-      [first, current],
-    );
-    const scores = await pool.query<ScoreRow>(
-      `SELECT entry_date AS date, mood, energy FROM diary_entries
-       WHERE entry_date BETWEEN $1 AND $2 AND (mood IS NOT NULL OR energy IS NOT NULL)`,
-      [first, current],
-    );
-    res.json({ today: current, weeks: buildMoodWeeks(current, days.rows, scores.rows) });
+    const [days, scores] = await Promise.all([
+      listDayTallies(pool, first, current),
+      listDiaryScores(pool, first, current),
+    ]);
+    res.json({ today: current, weeks: buildMoodWeeks(current, days, scores) });
   });
 
   return router;
