@@ -95,3 +95,55 @@ test(
       }
     }),
 );
+
+// #406: the restore empties every table, so this runs against the dedicated test DB only.
+test(
+  'a restore brings back an export exactly, keeps the next id free, and a bad file changes nothing',
+  { skip: !url, timeout: 60_000 },
+  () =>
+    withClient(async (client, pool) => {
+      await client.query(`TRUNCATE routines, diary_entries RESTART IDENTITY CASCADE`);
+      const { rows } = await client.query<{ id: number }>(
+        `INSERT INTO routines (name, cadence, category) VALUES ('Round trip', 'daily', 'care') RETURNING id`,
+      );
+      await client.query(
+        `INSERT INTO routine_checks (routine_id, period_start) VALUES ($1, '2001-02-03')`,
+        [rows[0].id],
+      );
+      await client.query(
+        `INSERT INTO diary_entries (entry_date, body, mood) VALUES ('2001-02-03', 'Round trip diary', 4)`,
+      );
+      await withApi(pool, async (call) => {
+        const before = await call('/api/export');
+        assert.equal(before.status, 200);
+        const tables = before.data.tables as Record<string, unknown[]>;
+
+        // A bad file is refused and leaves the data alone.
+        const bad = await call('/api/export/import', {
+          method: 'POST',
+          body: { version: 1, tables: { routines: [{ nope: 1 }] } },
+        });
+        assert.equal(bad.status, 400);
+        assert.deepEqual((await call('/api/export')).data.tables, tables);
+        const wrongVersion = await call('/api/export/import', {
+          method: 'POST',
+          body: { version: 2, tables: {} },
+        });
+        assert.equal(wrongVersion.status, 400);
+
+        // Change the data, then restore the earlier export.
+        await client.query(`DELETE FROM diary_entries`);
+        await client.query(`UPDATE routines SET name = 'Changed'`);
+        const restored = await call('/api/export/import', { method: 'POST', body: before.data });
+        assert.equal(restored.status, 200);
+        assert.deepEqual((await call('/api/export')).data.tables, tables);
+
+        // The id sequence moved past the restored rows, so a new routine does not collide.
+        const next = await client.query<{ id: number }>(
+          `INSERT INTO routines (name, cadence, category) VALUES ('After restore', 'daily', 'care') RETURNING id`,
+        );
+        assert.ok(next.rows[0].id > rows[0].id);
+      });
+      await client.query(`TRUNCATE routines, diary_entries RESTART IDENTITY CASCADE`);
+    }),
+);
