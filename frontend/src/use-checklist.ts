@@ -2,9 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ChecklistItem } from './checklist';
-import { requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
-import { apiKey, useApiQuery } from './lib/query';
+import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
 import { useReloadWhenCurrent } from './use-date-change';
 
@@ -34,6 +33,8 @@ function withChecked<T extends ChecklistItem>(item: T, checked: boolean): T {
 // also list the routines that a save failed. Changes to the routines invalidate this checklist's query.
 export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFailed?: () => void) {
   const client = useQueryClient();
+  // One write to the checks, skips and amounts. Boxes show the change at once (`pending`) and reload on failure.
+  const write = useApiMutation<unknown, ApiRequest>((request) => request);
   // null follows the server's today: the next load after midnight shows the new day.
   const [date, setDate] = useState<string | null>(null);
   const { notice: savedNotice, status, error, clear } = useNotice();
@@ -128,7 +129,8 @@ export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFai
     const checked = !item.checked;
     setPending((now) => ({ ...now, [saveKey]: checked }));
     try {
-      await requestJson(`/api/routines/${item.id}/checks/${itemDate}`, {
+      await write.mutateAsync({
+        path: `/api/routines/${item.id}/checks/${itemDate}`,
         method: checked ? 'PUT' : 'DELETE',
       });
       setChecked(itemDate, item.id, checked);
@@ -170,7 +172,8 @@ export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFai
     clear();
     try {
       const skipped = reason !== null;
-      await requestJson(`/api/routines/${item.id}/skips/${itemDate}`, {
+      await write.mutateAsync({
+        path: `/api/routines/${item.id}/skips/${itemDate}`,
         method: skipped ? 'PUT' : 'DELETE',
         ...(skipped ? { body: { reason } } : {}),
       });
@@ -200,7 +203,8 @@ export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFai
     saveEvents.current += 1;
     clear();
     try {
-      await requestJson(`/api/routines/${item.id}/checks/${itemDate}`, {
+      await write.mutateAsync({
+        path: `/api/routines/${item.id}/checks/${itemDate}`,
         method: 'PUT',
         body: { amount },
       });

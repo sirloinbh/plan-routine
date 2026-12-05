@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { GoalRoutineLinks } from './goal-routine-links';
+import { render } from './test/render';
 
 // jsdom has none; a checkbox inside a form reads it.
 beforeEach(() => {

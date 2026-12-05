@@ -2,9 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 
 import { useFocusRequest } from './focus-moves';
-import { requestJson } from './lib/api';
 import { useCreateKey } from './lib/create-key';
-import { apiKey, useApiQuery } from './lib/query';
+import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import type { ProjectLink } from './project-links';
 import type { Routine } from './routines';
@@ -37,6 +36,8 @@ const focusKeys = {
 // on the page load again; `refresh` only loads this list again.
 export function useRoutineList(cadence: string) {
   const client = useQueryClient();
+  // One write to the routines API. The lists are loaded again by `run`, which also does so after a failure.
+  const write = useApiMutation<unknown, ApiRequest>((request) => request);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   // The schedule chosen in each add form (#245): weekdays of a daily routine, times per week of a weekly one.
   const [schedules, setSchedules] = useState<Record<string, Schedule>>({});
@@ -151,7 +152,13 @@ export function useRoutineList(cadence: string) {
         : {}),
     };
     const ok = await run(
-      () => requestJson('/api/routines', { method: 'POST', body, headers: key.headersFor(body) }),
+      () =>
+        write.mutateAsync({
+          path: '/api/routines',
+          method: 'POST',
+          body,
+          headers: key.headersFor(body),
+        }),
       `Added the routine '${name}' to ${addedTo}`,
       `add:${draftKey}`,
     );
@@ -171,7 +178,8 @@ export function useRoutineList(cadence: string) {
       return;
     }
     const ok = await run(
-      () => requestJson(`/api/routines/${editing.id}`, { method: 'PATCH', body: { name } }),
+      () =>
+        write.mutateAsync({ path: `/api/routines/${editing.id}`, method: 'PATCH', body: { name } }),
       `Renamed the routine to '${name}'`,
       'rename',
     );
@@ -194,7 +202,11 @@ export function useRoutineList(cadence: string) {
   const move = async (routine: Routine, direction: 'up' | 'down', draftKey: string) => {
     await run(
       () =>
-        requestJson(`/api/routines/${routine.id}/move`, { method: 'POST', body: { direction } }),
+        write.mutateAsync({
+          path: `/api/routines/${routine.id}/move`,
+          method: 'POST',
+          body: { direction },
+        }),
       `Moved the routine '${routine.name}' ${direction === 'up' ? 'up' : 'down'}`,
     );
     // The same button again, or the other one once the row has reached the end of its group.
@@ -208,7 +220,7 @@ export function useRoutineList(cadence: string) {
   // `neighbours` are the next places to land, because the routine's own row is about to go.
   const archive = async (routine: Routine, neighbours: number[], draftKey: string) => {
     const ok = await run(
-      () => requestJson(`/api/routines/${routine.id}/archive`, { method: 'POST' }),
+      () => write.mutateAsync({ path: `/api/routines/${routine.id}/archive`, method: 'POST' }),
       `Archived the routine '${routine.name}'. Past records are kept`,
       `archive:${routine.id}`,
     );
@@ -251,7 +263,8 @@ export function useRoutineList(cadence: string) {
     if (!scheduleEditing || scheduleEditing.id !== routine.id) return;
     const ok = await run(
       () =>
-        requestJson(`/api/routines/${routine.id}/schedule`, {
+        write.mutateAsync({
+          path: `/api/routines/${routine.id}/schedule`,
           method: 'PUT',
           body:
             routine.cadence === 'daily'
@@ -279,7 +292,8 @@ export function useRoutineList(cadence: string) {
     }
     const ok = await run(
       () =>
-        requestJson(`/api/routines/${routine.id}/amount`, {
+        write.mutateAsync({
+          path: `/api/routines/${routine.id}/amount`,
           method: 'PUT',
           body: { unit: unit || null, targetAmount: target === '' ? null : Number(target) },
         }),
@@ -294,7 +308,8 @@ export function useRoutineList(cadence: string) {
     if (busy) return;
     await run(
       () =>
-        requestJson(`/api/routines/${routine.id}/project-link`, {
+        write.mutateAsync({
+          path: `/api/routines/${routine.id}/project-link`,
           method: 'PUT',
           body: { projectLinkId },
         }),
