@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dailyRoutineOn } from '../src/day-records.js';
+import { dailyRoutineOn } from '../src/data/day-records.js';
 
 test('the known alias and day expressions build the fragment', () => {
   assert.match(dailyRoutineOn('routines', '$1::date'), /routine_checks\.period_start = \$1::date/);

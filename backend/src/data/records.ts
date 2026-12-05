@@ -1,4 +1,4 @@
-import { dailyRoutineOn } from '../day-records.js';
+import { dailyRoutineOn } from './day-records.js';
 import { entryColumns } from './diary.js';
 import type { Db } from './routines.js';
 

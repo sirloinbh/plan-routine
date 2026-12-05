@@ -1,4 +1,4 @@
-import { dailyRoutineOn } from '../day-records.js';
+import { dailyRoutineOn } from './day-records.js';
 import type { Db } from './routines.js';
 
 // Queries for the diary. Routes validate input and the date range; the SQL lives here.
