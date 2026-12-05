@@ -2,6 +2,14 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import {
+  deletePlan,
+  insertPlan,
+  listPlans,
+  lockPlan,
+  type PlanRow,
+  updatePlan,
+} from './data/plans.js';
 import { pathId } from './ids.js';
 import {
   calendarDate,
@@ -18,8 +26,6 @@ import { inTransaction } from './transaction.js';
 
 export const planStatuses = ['planned', 'in_progress', 'done', 'dropped'] as const;
 
-const planColumns = `id, horizon, period_start AS "periodStart", title, description,
-  sort_order AS "sortOrder", status`;
 const planNotFound = 'Plan not found';
 
 const idParam = z.object({ id: pathId('Invalid plan ID') });
@@ -76,16 +82,6 @@ export const planPatchInput = z
     error: 'Send at least one field to change',
   });
 
-type PlanRow = {
-  id: number;
-  horizon: PlanHorizon;
-  periodStart: string;
-  title: string;
-  description: string | null;
-  sortOrder: number;
-  status: (typeof planStatuses)[number];
-};
-
 const withEnd = (row: PlanRow, anchorDate: string) => ({
   ...row,
   periodEnd: planPeriodFor(row.horizon, row.periodStart, anchorDate).end,
@@ -103,11 +99,7 @@ export function planRoutes(pool: Pool, today: () => string) {
   router.get('/', async (req, res) => {
     const query = planQuery.parse(req.query);
     const { anchorDate, period } = await periodOf(pool, query.horizon, query.periodStart);
-    const { rows } = await pool.query<PlanRow>(
-      `SELECT ${planColumns} FROM plans WHERE horizon = $1 AND period_start = $2
-       ORDER BY sort_order, id`,
-      [query.horizon, period.start],
-    );
+    const rows = await listPlans(pool, query.horizon, period.start);
     res.json({
       horizon: query.horizon,
       period,
@@ -120,21 +112,21 @@ export function planRoutes(pool: Pool, today: () => string) {
     const reply = await inTransaction(pool, async (client) => {
       const anchorDate = await routineAnchorDate(client, today());
       const period = planPeriodFor(input.horizon, input.periodStart ?? today(), anchorDate);
-      const { rows } = await client.query<PlanRow>(
-        `INSERT INTO plans (horizon, period_start, title, description, status, sort_order)
-         SELECT $1, $2::date, $3, $4, $5, COALESCE(MAX(sort_order) + 1, 0) FROM plans
-         WHERE horizon = $1 AND period_start = $2::date
-         RETURNING ${planColumns}`,
-        [input.horizon, period.start, input.title, input.description, input.status ?? 'planned'],
-      );
+      const plan = await insertPlan(client, {
+        horizon: input.horizon,
+        periodStart: period.start,
+        title: input.title,
+        description: input.description,
+        status: input.status ?? 'planned',
+      });
       await writeAudit(client, {
         ...auditContext(req, res),
         action: 'create',
         entity: 'plan',
-        entityId: rows[0].id,
-        after: rows[0],
+        entityId: plan.id,
+        after: plan,
       });
-      return { status: 201, body: { plan: withEnd(rows[0], anchorDate) } };
+      return { status: 201, body: { plan: withEnd(plan, anchorDate) } };
     });
     res.status(reply.status).json(reply.body);
   });
@@ -143,41 +135,27 @@ export function planRoutes(pool: Pool, today: () => string) {
     const { id } = idParam.parse(req.params);
     const input = planPatchInput.parse(requestBody(req.body));
     const reply = await inTransaction(pool, async (client) => {
-      const current = await client.query<PlanRow>(
-        `SELECT ${planColumns} FROM plans WHERE id = $1 FOR UPDATE`,
-        [id],
-      );
-      const before = current.rows[0];
+      const before = await lockPlan(client, id);
       if (!before) throw new HttpError(404, planNotFound);
       const anchorDate = await routineAnchorDate(client, today());
       const start = input.periodStart
         ? planPeriodFor(before.horizon, input.periodStart, anchorDate).start
         : before.periodStart;
-      // A plan moved to another period goes to the end of that period's list.
-      const { rows } = await client.query<PlanRow>(
-        `UPDATE plans SET title = $1, description = $2, status = $3, period_start = $4::date,
-           sort_order = CASE WHEN $4::date = period_start THEN sort_order ELSE
-             (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM plans WHERE horizon = $5 AND period_start = $4::date) END,
-           updated_at = now()
-         WHERE id = $6 RETURNING ${planColumns}`,
-        [
-          input.title ?? before.title,
-          input.description === undefined ? before.description : input.description,
-          input.status ?? before.status,
-          start,
-          before.horizon,
-          id,
-        ],
-      );
+      const after = await updatePlan(client, id, before.horizon, {
+        title: input.title ?? before.title,
+        description: input.description === undefined ? before.description : input.description,
+        status: input.status ?? before.status,
+        periodStart: start,
+      });
       await writeAudit(client, {
         ...auditContext(req, res),
         action: 'update',
         entity: 'plan',
         entityId: id,
         before,
-        after: rows[0],
+        after,
       });
-      return { status: 200, body: { plan: withEnd(rows[0], anchorDate) } };
+      return { status: 200, body: { plan: withEnd(after, anchorDate) } };
     });
     res.status(reply.status).json(reply.body);
   });
@@ -185,17 +163,14 @@ export function planRoutes(pool: Pool, today: () => string) {
   router.delete('/:id', async (req, res) => {
     const { id } = idParam.parse(req.params);
     const reply = await inTransaction(pool, async (client) => {
-      const { rows } = await client.query<PlanRow>(
-        `DELETE FROM plans WHERE id = $1 RETURNING ${planColumns}`,
-        [id],
-      );
-      if (!rows[0]) throw new HttpError(404, planNotFound);
+      const removed = await deletePlan(client, id);
+      if (!removed) throw new HttpError(404, planNotFound);
       await writeAudit(client, {
         ...auditContext(req, res),
         action: 'delete',
         entity: 'plan',
         entityId: id,
-        before: rows[0],
+        before: removed,
       });
       return { status: 200, body: { id } };
     });
