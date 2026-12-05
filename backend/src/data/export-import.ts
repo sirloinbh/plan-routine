@@ -17,8 +17,8 @@ type TableInfo = {
 };
 
 // Bookkeeping of the migration runner; the export leaves it out, so the import never touches it.
-const skippedTables = new Set(['schema_migrations']);
-const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export const skippedTables = new Set(['schema_migrations']);
+export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const refuse = (error: string): Reply => ({ status: 400, body: { error } });
 
 async function readSchema(client: PoolClient) {

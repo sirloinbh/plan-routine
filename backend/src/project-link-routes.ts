@@ -2,13 +2,13 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { deleteProjectLink, insertProjectLink, listProjectLinks } from './data/project-links.js';
 import { pathId } from './ids.js';
 import { badRequest, hasPgCode, noNul, nulMessage, requestBody } from './request-input.js';
 import { HttpError } from './standard/http.js';
 
 const duplicateName = 'A project with this name already exists (names ignore case)';
 const projectNotFound = 'Project not found';
-const columns = 'id, name, url';
 const urlMessage = 'The URL must be https:// or a private access address';
 
 function isPrivateIpv4(host: string) {
@@ -81,30 +81,23 @@ export function projectLinkRoutes(pool: Pool) {
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const { rows } = await pool.query(`SELECT ${columns} FROM project_links ORDER BY lower(name)`);
-    res.json({ projects: rows });
+    res.json({ projects: await listProjectLinks(pool) });
   });
 
   router.post('/', async (req, res) => {
     const { name, url } = projectInput.parse(requestBody(req.body));
-    const { rows } = await pool
-      .query(`INSERT INTO project_links (name, url) VALUES ($1, $2) RETURNING ${columns}`, [
-        name,
-        url,
-      ])
-      .catch((error: unknown) => {
-        // The unique index on lower(name) is the only unique rule on this table (#152).
-        if (hasPgCode(error, '23505')) throw new HttpError(409, duplicateName);
-        throw error;
-      });
-    res.status(201).json({ project: rows[0] });
+    const project = await insertProjectLink(pool, name, url).catch((error: unknown) => {
+      // The unique index on lower(name) is the only unique rule on this table (#152).
+      if (hasPgCode(error, '23505')) throw new HttpError(409, duplicateName);
+      throw error;
+    });
+    res.status(201).json({ project });
   });
 
   // Routines linked to it lose the link and stay as they are.
   router.delete('/:id', async (req, res) => {
     const { id } = idParam.parse(req.params);
-    const { rows } = await pool.query('DELETE FROM project_links WHERE id = $1 RETURNING id', [id]);
-    if (!rows[0]) throw new HttpError(404, projectNotFound);
+    if (!(await deleteProjectLink(pool, id))) throw new HttpError(404, projectNotFound);
     res.json({ id });
   });
 
