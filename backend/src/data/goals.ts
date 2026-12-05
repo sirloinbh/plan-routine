@@ -7,10 +7,10 @@ import { HttpError } from '../standard/http.js';
 
 export type Db = Pool | PoolClient;
 
-export const goalColumns = `id, period_start AS "periodStart", title, achieved,
+const goalColumns = `id, period_start AS "periodStart", title, achieved,
   review_note AS "reviewNote", reviewed_at AS "reviewedAt"`;
 export const goalNotFound = 'Goal not found';
-export const pastGoal = 'Goals of past periods cannot be edited';
+const pastGoal = 'Goals of past periods cannot be edited';
 
 export type GoalRow = {
   id: number;
