@@ -1,5 +1,5 @@
 {
-  "centralSha": "1be55be3d2d4933fbc6305700a5e7b545f418ce1",
+  "centralSha": "968e2968658f209d5720c996bbf01cc8cc30288d",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "a8fe71acb93516d8d49dad78ab88d94924273bc68667a56fd66bade7e388842a",
+      "sha256": "959b281201e4cc16b0b32cda2c41319261a0f5a97c281338e208966a57e0b06f",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -1484,7 +1484,7 @@
     },
     "frontend/src/service-worker.test.tsx": {
       "mode": "full",
-      "sha256": "001906baa70c65f2bec7fb2b32882894817fd7f751e7a683cc4b0fd0452582b4",
+      "sha256": "81a91c52b93cff4946c2fe5b4acb018bb8ef29896de5ee68fc65b0f23eec72ea",
       "source": "templates/ui/frontend/src/service-worker.test.tsx"
     },
     "frontend/src/service-worker.ts": {
