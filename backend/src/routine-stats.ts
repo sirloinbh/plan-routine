@@ -25,7 +25,13 @@ export type StatsRoutine = {
   unit?: string | null;
   targetAmount?: number | null;
 };
-export type StatsCheck = { routineId: number; periodStart: string; amount?: number | null };
+export type StatsCheck = {
+  routineId: number;
+  periodStart: string;
+  amount?: number | null;
+  /** How many stored checks this row stands for (default 1); older history is grouped per period (#403). */
+  count?: number;
+};
 export type StatsSkip = StatsCheck;
 
 /** `skipped`: left out on purpose (#243); it counts neither as done nor as missed. */
@@ -81,13 +87,14 @@ export function periodStatus(
  */
 export function checkLookup(checks: StatsCheck[]) {
   const keys = new Set(checks.map((check) => `${check.routineId}/${check.periodStart}`));
-  const dates = new Map<number, string[]>();
-  for (const { routineId, periodStart } of checks)
-    dates.set(routineId, [...(dates.get(routineId) ?? []), periodStart]);
+  const dates = new Map<number, StatsCheck[]>();
+  for (const check of checks)
+    dates.set(check.routineId, [...(dates.get(check.routineId) ?? []), check]);
   return (routine: Pick<StatsRoutine, 'id' | 'timesPerWeek'>, period: Period) =>
     routine.timesPerWeek
-      ? (dates.get(routine.id) ?? []).filter((date) => date >= period.start && date <= period.end)
-          .length >= routine.timesPerWeek
+      ? (dates.get(routine.id) ?? [])
+          .filter(({ periodStart }) => periodStart >= period.start && periodStart <= period.end)
+          .reduce((sum, { count }) => sum + (count ?? 1), 0) >= routine.timesPerWeek
       : keys.has(`${routine.id}/${period.start}`);
 }
 
@@ -109,17 +116,43 @@ function previousPeriods(
   return periods;
 }
 
+/**
+ * The first day any list in the stats reaches back to, on a week boundary. Rows from this day on are read
+ * in full; older rows only feed the streaks (#403).
+ */
+export function statsWindowStart(today: string, anchorDate: string) {
+  const thisWeek = weekStart(today);
+  const starts = [
+    addDays(today, 1 - dailyHistoryDays),
+    addDays(thisWeek, -7 * Math.max(dailyWeeks, trendWeeks, amountWeeks)),
+    `${shiftMonth(today.slice(0, 7), 1 - dailyMonths)}-01`,
+  ];
+  for (const [cadence, count] of [
+    ['weekly', recentPeriods.weekly],
+    ['four_week', Math.max(recentPeriods.four_week, trendFourWeeks, amountFourWeeks)],
+    ['twelve_week', recentPeriods.twelve_week],
+  ] as const)
+    starts.push(previousPeriods(cadence, today, anchorDate, count).at(-1)!.start);
+  return weekStart(starts.reduce((first, start) => (start < first ? start : first)));
+}
+
 export function buildStats(input: {
   today: string;
   anchorDate: string;
   routines: StatsRoutine[];
+  /** Everything from `statsWindowStart` on, or all rows when `older*` is not given. */
   checks: StatsCheck[];
   skips?: StatsSkip[];
+  /** Rows before the window, without amounts and grouped per period; they only matter for streaks. */
+  olderChecks?: StatsCheck[];
+  olderSkips?: StatsSkip[];
 }) {
   const { today, anchorDate, routines, checks, skips = [] } = input;
+  const allChecks = [...(input.olderChecks ?? []), ...checks];
+  const allSkips = [...(input.olderSkips ?? []), ...skips];
   const keyOf = (entry: StatsCheck) => `${entry.routineId}/${entry.periodStart}`;
-  const isChecked = checkLookup(checks);
-  const skippedKeys = new Set(skips.map(keyOf));
+  const isChecked = checkLookup(allChecks);
+  const skippedKeys = new Set(allSkips.map(keyOf));
   const statusOf = (routine: StatsRoutine, period: Period) => {
     const key = `${routine.id}/${period.start}`;
     return periodStatus(routine, period, isChecked(routine, period), today, skippedKeys.has(key));
@@ -195,7 +228,7 @@ export function buildStats(input: {
   // one, a miss resets, and skipped, not-applicable and the still-open period change nothing (#244). The
   // open period therefore never breaks a streak, and adds to it once done.
   const firstRecord = new Map<number, string>();
-  for (const { routineId, periodStart } of [...checks, ...skips])
+  for (const { routineId, periodStart } of [...allChecks, ...allSkips])
     if (periodStart < (firstRecord.get(routineId) ?? '9999-12-31'))
       firstRecord.set(routineId, periodStart);
   const streakOf = (routine: StatsRoutine) => {
