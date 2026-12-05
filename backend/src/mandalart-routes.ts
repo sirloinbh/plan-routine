@@ -1,7 +1,18 @@
 import { Router } from 'express';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import {
+  deleteMandalart,
+  findMandalart,
+  insertMandalart,
+  listCells,
+  listMandalarts,
+  lockMandalart,
+  renameMandalart,
+  replaceCells,
+} from './data/mandalarts.js';
+import type { Db } from './data/routines.js';
 import { pathId } from './ids.js';
 import { badRequest, noNul, nulMessage, requestBody } from './request-input.js';
 import { HttpError } from './standard/http.js';
@@ -63,35 +74,17 @@ const gridOf = (rows: Row[]) => {
   return mirrorGrid(grid);
 };
 
-const columns = `id, title, created_at AS "createdAt", updated_at AS "updatedAt"`;
-type MandalartRow = { id: number; title: string; createdAt: string; updatedAt: string };
-
 export function mandalartRoutes(pool: Pool) {
   const router = Router();
 
-  const load = async (db: Pool | PoolClient, id: number) => {
-    const found = await db.query<MandalartRow>(`SELECT ${columns} FROM mandalarts WHERE id = $1`, [
-      id,
-    ]);
-    if (!found.rows[0]) throw new HttpError(404, notFoundMessage);
-    const cells = await db.query<Row>(
-      'SELECT block, position, text FROM mandalart_cells WHERE mandalart_id = $1',
-      [id],
-    );
-    return { ...found.rows[0], cells: gridOf(cells.rows) };
+  const load = async (db: Db, id: number) => {
+    const found = await findMandalart(db, id);
+    if (!found) throw new HttpError(404, notFoundMessage);
+    return { ...found, cells: gridOf(await listCells(db, id)) };
   };
 
   router.get('/', async (_req, res) => {
-    // Counts the filled cells the grid shows: stored outer centres are ignored and mirrored from block 4 instead.
-    const { rows } = await pool.query<MandalartRow & { filledCount: number }>(
-      `SELECT m.id, m.title, m.created_at AS "createdAt", m.updated_at AS "updatedAt",
-         (SELECT count(*)::int FROM mandalart_cells c WHERE c.mandalart_id = m.id
-            AND c.text <> '' AND (c.position <> 4 OR c.block = 4)) +
-         (SELECT count(*)::int FROM mandalart_cells c WHERE c.mandalart_id = m.id
-            AND c.text <> '' AND c.block = 4 AND c.position <> 4) AS "filledCount"
-       FROM mandalarts m ORDER BY m.updated_at DESC, m.id DESC`,
-    );
-    res.json({ mandalarts: rows });
+    res.json({ mandalarts: await listMandalarts(pool) });
   });
 
   router.get('/:id', async (req, res) => {
@@ -99,20 +92,11 @@ export function mandalartRoutes(pool: Pool) {
     res.json({ mandalart: await load(pool, id) });
   });
 
-  // All 81 cells are created with the Mandalart (decision on #345), so a PUT only changes their text.
   router.post('/', async (req, res) => {
     const { title } = mandalartTitleInput.parse(requestBody(req.body));
     const reply = await inTransaction(pool, async (client) => {
-      const { rows } = await client.query<MandalartRow>(
-        `INSERT INTO mandalarts (title) VALUES ($1) RETURNING ${columns}`,
-        [title],
-      );
-      await client.query(
-        `INSERT INTO mandalart_cells (mandalart_id, block, position)
-         SELECT $1, b, p FROM generate_series(0, 8) AS b, generate_series(0, 8) AS p`,
-        [rows[0].id],
-      );
-      return { status: 201, body: { mandalart: { ...rows[0], cells: emptyGrid() } } };
+      const created = await insertMandalart(client, title);
+      return { status: 201, body: { mandalart: { ...created, cells: emptyGrid() } } };
     });
     res.status(reply.status).json(reply.body);
   });
@@ -120,11 +104,7 @@ export function mandalartRoutes(pool: Pool) {
   router.patch('/:id', async (req, res) => {
     const { id } = idParam.parse(req.params);
     const { title } = mandalartTitleInput.parse(requestBody(req.body));
-    const { rows } = await pool.query(
-      'UPDATE mandalarts SET title = $1, updated_at = now() WHERE id = $2 RETURNING id',
-      [title, id],
-    );
-    if (!rows[0]) throw new HttpError(404, notFoundMessage);
+    if (!(await renameMandalart(pool, id, title))) throw new HttpError(404, notFoundMessage);
     res.json({ mandalart: await load(pool, id) });
   });
 
@@ -135,8 +115,7 @@ export function mandalartRoutes(pool: Pool) {
     const { cells } = mandalartCellsInput.parse(requestBody(req.body));
     const grid = mirrorGrid(cells);
     const reply = await inTransaction(pool, async (client) => {
-      const target = await client.query('SELECT id FROM mandalarts WHERE id = $1 FOR UPDATE', [id]);
-      if (!target.rows[0]) throw new HttpError(404, notFoundMessage);
+      if (!(await lockMandalart(client, id))) throw new HttpError(404, notFoundMessage);
       const blocks: number[] = [];
       const positions: number[] = [];
       const texts: string[] = [];
@@ -147,14 +126,7 @@ export function mandalartRoutes(pool: Pool) {
           texts.push(text);
         }),
       );
-      // Upsert, so a Mandalart whose rows are missing is repaired too.
-      await client.query(
-        `INSERT INTO mandalart_cells (mandalart_id, block, position, text)
-         SELECT $1, b, p, t FROM unnest($2::smallint[], $3::smallint[], $4::text[]) AS cell(b, p, t)
-         ON CONFLICT (mandalart_id, block, position) DO UPDATE SET text = EXCLUDED.text`,
-        [id, blocks, positions, texts],
-      );
-      await client.query('UPDATE mandalarts SET updated_at = now() WHERE id = $1', [id]);
+      await replaceCells(client, id, { blocks, positions, texts });
       return { status: 200, body: { mandalart: await load(client, id) } };
     });
     res.status(reply.status).json(reply.body);
@@ -162,8 +134,7 @@ export function mandalartRoutes(pool: Pool) {
 
   router.delete('/:id', async (req, res) => {
     const { id } = idParam.parse(req.params);
-    const { rows } = await pool.query('DELETE FROM mandalarts WHERE id = $1 RETURNING id', [id]);
-    if (!rows[0]) throw new HttpError(404, notFoundMessage);
+    if (!(await deleteMandalart(pool, id))) throw new HttpError(404, notFoundMessage);
     res.json({ id });
   });
 
