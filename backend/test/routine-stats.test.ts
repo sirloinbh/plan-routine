@@ -3,7 +3,14 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { buildStats, periodStatus, type StatsRoutine } from '../src/routine-stats.js';
+import { weekdayOf } from '../src/periods.js';
+import {
+  buildStats,
+  checkLookup,
+  periodStatus,
+  type StatsRoutine,
+  statsWindowStart,
+} from '../src/routine-stats.js';
 import { withApi } from './helpers.js';
 
 const today = '2026-10-22'; // A Thursday.
@@ -244,7 +251,7 @@ test('the API loads routines with archived ones and all checks and skips', async
   assert.ok(routines);
   assert.doesNotMatch(routines.sql, /archived_at IS NULL/);
   const checks = queries.find((query) => query.sql.includes('FROM routine_checks'));
-  assert.deepEqual(checks?.params, []);
+  assert.deepEqual(checks?.params, [statsWindowStart(today, anchorDate)]);
   assert.ok(queries.some((query) => query.sql.includes('FROM routine_skips')));
 });
 
@@ -424,4 +431,21 @@ test('a routine with a unit totals the amounts of its checks per week and four-w
   assert.equal(item.checked, 4);
   assert.equal(other.amountTotals, null);
   assert.equal(other.unit, null);
+});
+
+test('a grouped row counts as that many N-per-week checks', () => {
+  const isChecked = checkLookup([
+    { routineId: 1, periodStart: '2026-10-11', count: 3 },
+    { routineId: 1, periodStart: '2026-10-18' },
+  ]);
+  const week = { start: '2026-10-11', end: '2026-10-17' };
+  assert.equal(isChecked({ id: 1, timesPerWeek: 3 }, week), true);
+  assert.equal(isChecked({ id: 1, timesPerWeek: 4 }, week), false);
+});
+
+test('the stats window starts on a week boundary and covers every list', () => {
+  const start = statsWindowStart(today, anchorDate);
+  assert.equal(weekdayOf(start), 0);
+  // Six months of daily months reach back to May 1.
+  assert.ok(start <= '2026-05-01');
 });
