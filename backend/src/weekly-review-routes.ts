@@ -2,11 +2,17 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import {
+  findReviewNotes,
+  listReviewRoutines,
+  listWeekChecks,
+  listWeekSkips,
+  saveReviewNotes,
+} from './data/weekly-review.js';
 import { addDays, calendarDate, weekStart } from './periods.js';
 import { badRequest, noNul, nulMessage, requestBody } from './request-input.js';
-import type { StatsCheck } from './routine-stats.js';
 import { HttpError } from './standard/http.js';
-import { buildWeeklyReview, type ReviewRoutine } from './weekly-review.js';
+import { buildWeeklyReview } from './weekly-review.js';
 
 // The first week is the one holding 2000-01-01 (it starts on 1999-12-26), so every day of it has a place.
 const earliestWeek = weekStart('2000-01-01');
@@ -32,8 +38,6 @@ export const reviewInput = z.object(
   badRequest,
 );
 
-const noteColumns = `went_well AS "wentWell", to_change AS "toChange"`;
-
 export function weeklyReviewRoutes(pool: Pool, today: () => string) {
   const router = Router();
 
@@ -47,28 +51,10 @@ export function weeklyReviewRoutes(pool: Pool, today: () => string) {
     if (start > thisWeek)
       throw new HttpError(400, 'A week that has not started cannot be reviewed');
     const end = addDays(start, 6);
-    const routines = await pool.query<ReviewRoutine>(
-      `SELECT id, name, cadence, category, sort_order AS "sortOrder",
-         (created_at AT TIME ZONE 'Asia/Seoul')::date AS "createdOn",
-         (archived_at AT TIME ZONE 'Asia/Seoul')::date AS "archivedOn",
-         weekdays, times_per_week AS "timesPerWeek"
-       FROM routines WHERE cadence IN ('daily', 'weekly')
-       ORDER BY cadence, category, sort_order, routines.id`,
-    );
-    const checks = await pool.query<StatsCheck>(
-      `SELECT routine_id AS "routineId", period_start AS "periodStart"
-       FROM routine_checks WHERE period_start BETWEEN $1 AND $2`,
-      [start, end],
-    );
-    const skips = await pool.query<StatsCheck>(
-      `SELECT routine_id AS "routineId", period_start AS "periodStart"
-       FROM routine_skips WHERE period_start BETWEEN $1 AND $2`,
-      [start, end],
-    );
-    const notes = await pool.query<{ wentWell: string | null; toChange: string | null }>(
-      `SELECT ${noteColumns} FROM weekly_reviews WHERE week_start = $1`,
-      [start],
-    );
+    const routines = await listReviewRoutines(pool);
+    const checks = await listWeekChecks(pool, start, end);
+    const skips = await listWeekSkips(pool, start, end);
+    const notes = await findReviewNotes(pool, start);
     res.json({
       today: current,
       week: { start, end },
@@ -77,11 +63,11 @@ export function weeklyReviewRoutes(pool: Pool, today: () => string) {
       ...buildWeeklyReview({
         weekStart: start,
         today: current,
-        routines: routines.rows,
-        checks: checks.rows,
-        skips: skips.rows,
+        routines: routines,
+        checks: checks,
+        skips: skips,
       }),
-      notes: notes.rows[0] ?? { wentWell: null, toChange: null },
+      notes: notes ?? { wentWell: null, toChange: null },
     });
   });
 
@@ -92,14 +78,7 @@ export function weeklyReviewRoutes(pool: Pool, today: () => string) {
     if (week < earliestWeek) throw new HttpError(400, `The week cannot be before ${earliestWeek}`);
     if (week > weekStart(today()))
       throw new HttpError(400, 'A week that has not started cannot be reviewed');
-    const { rows } = await pool.query(
-      `INSERT INTO weekly_reviews (week_start, went_well, to_change) VALUES ($1, $2, $3)
-       ON CONFLICT (week_start) DO UPDATE
-       SET went_well = EXCLUDED.went_well, to_change = EXCLUDED.to_change, updated_at = now()
-       RETURNING ${noteColumns}`,
-      [week, wentWell, toChange],
-    );
-    res.json({ notes: rows[0] });
+    res.json({ notes: await saveReviewNotes(pool, week, { wentWell, toChange }) });
   });
 
   return router;
