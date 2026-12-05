@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { countSubscriptions, upsertSubscription } from './data/push.js';
 import {
   readReminderSetting,
   reminderTimePattern,
@@ -67,17 +68,15 @@ export function pushRoutes(pool: Pool, vapid: VapidConfig | undefined, send?: Se
   const settings = async () => {
     const [setting, count] = await Promise.all([
       readReminderSetting(pool),
-      pool.query<{ n: number }>('SELECT count(*)::int AS n FROM push_subscriptions'),
+      countSubscriptions(pool),
     ]);
     return {
       pushEnabled: vapid !== undefined,
       ...setting,
-      subscriptionCount: count.rows[0].n,
+      subscriptionCount: count,
     };
   };
-  const count = async () =>
-    (await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM push_subscriptions')).rows[0]
-      .n;
+  const count = () => countSubscriptions(pool);
 
   router.get('/public-key', (_req, res) => {
     res.json({ enabled: vapid !== undefined, publicKey: vapid?.publicKey ?? null });
@@ -98,16 +97,12 @@ export function pushRoutes(pool: Pool, vapid: VapidConfig | undefined, send?: Se
   router.put('/subscription', async (req, res) => {
     const input = subscriptionInput.parse(requestBody(req.body));
     if (!vapid) throw new HttpError(409, notSetUp);
-    // One statement: a new endpoint is added only below the limit, a known one always refreshes its keys.
-    const { rowCount } = await pool.query(
-      `INSERT INTO push_subscriptions (endpoint, p256dh, auth)
-       SELECT $1, $2, $3
-       WHERE EXISTS (SELECT 1 FROM push_subscriptions WHERE endpoint = $1)
-          OR (SELECT count(*) FROM push_subscriptions) < $4
-       ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, updated_at = now()`,
-      [input.endpoint, input.keys.p256dh, input.keys.auth, maxSubscriptions],
+    const stored = await upsertSubscription(
+      pool,
+      { endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth },
+      maxSubscriptions,
     );
-    if (rowCount === 0) throw new HttpError(400, tooMany);
+    if (!stored) throw new HttpError(400, tooMany);
     res.json({ subscribed: true, subscriptionCount: await count() });
   });
 
