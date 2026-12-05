@@ -7,6 +7,7 @@ import { Label } from './components/ui/label';
 import { Spinner } from './components/ui/spinner';
 import { useFocusRequest } from './focus-moves';
 import { requestJson } from './lib/api';
+import { type ApiRequest, useApiMutation } from './lib/query';
 import type { Routine } from './routines';
 
 export type LinkedRoutine = { id: number; name: string };
@@ -36,6 +37,7 @@ export function GoalRoutineLinks({
   const [routines, setRoutines] = useState<Routine[] | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
+  const write = useApiMutation<{ routines: LinkedRoutine[] }, ApiRequest>((request) => request);
   // A slow list must not reopen a panel the user has closed since.
   const opening = useRef(0);
   const { beginChange, requestFocus } = useFocusRequest(() => !saving);
@@ -88,13 +90,11 @@ export function GoalRoutineLinks({
     beginChange();
     onBegin();
     try {
-      const saved = await requestJson<{ routines: LinkedRoutine[] }>(
-        `/api/goals/${goal.id}/routines`,
-        {
-          method: 'PUT',
-          body: { routineIds: selected },
-        },
-      );
+      const saved = await write.mutateAsync({
+        path: `/api/goals/${goal.id}/routines`,
+        method: 'PUT',
+        body: { routineIds: selected },
+      });
       // Count what the server linked: a routine archived since loading is dropped from the result.
       const count = saved.routines.length;
       onSaved(
