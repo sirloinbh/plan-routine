@@ -1,7 +1,9 @@
-import { type Response, Router } from 'express';
+import express, { type Request, type Response, Router } from 'express';
 import type { Pool } from 'pg';
 
+import { backupFile, restoreBackup } from './data/export-import.js';
 import { toCsv } from './export-csv.js';
+import { inTransaction } from './transaction.js';
 
 // Bookkeeping of the migration runner, not the user's data.
 const skippedTables = new Set(['schema_migrations']);
@@ -9,6 +11,24 @@ const skippedTables = new Set(['schema_migrations']);
 export const exportVersion = 1;
 
 const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+// POST /api/export/import (#406): restores a file made by GET /api/export, replacing all data in one transaction.
+export function exportImportRoute(pool: Pool) {
+  const router = Router();
+  router.post('/', express.json({ limit: '50mb' }), async (req: Request, res: Response) => {
+    const parsed = backupFile.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: 'The file is not an export of this app (expected version and tables)' });
+      return;
+    }
+    const reply = await inTransaction(pool, (client) => restoreBackup(client, parsed.data));
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(reply.status).json(reply.body);
+  });
+  return router;
+}
 
 export function exportRoutes(pool: Pool, today: () => string) {
   const router = Router();
