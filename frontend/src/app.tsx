@@ -23,6 +23,8 @@ import { FourWeekDue } from './four-week-due';
 import { type Health, healthText } from './health';
 import { CalendarIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
+import { PhoneNav } from './main-nav';
+import { type NavGroup, navOrder } from './nav-order';
 import {
   DailyRoutines,
   Diary,
@@ -66,23 +68,33 @@ const pages = {
 // #392: the Level menu's goal in plain words; the goal values are entered on the page.
 const levelGoal = 'Routines and habits';
 
-// Main menu (LNB) items, in display order (project-standards#1128, plan-routine#328): the day log,
-// the Week and 12-week views, the other pages, the dashboard (completion rates), Settings.
-const nav: NavItem[] = [
+// Main menu (LNB) items in groups (#409, project-standards#1128, plan-routine#328).
+const doPages: NavItem[] = [
   { to: pages.today, label: 'Today', icon: CalendarCheck },
-  { to: pages.weekly, label: 'Weekly routines', icon: CalendarIcon },
-  { to: pages.twelveWeek, label: '12-week routines', icon: Target },
-  { to: pages.plans, label: 'Plans', icon: Flag },
-  { to: pages.mandalarts, label: 'Mandalart', icon: Grid2x2 },
   { to: pages.diary, label: 'Diary', icon: DayLogIcon },
   { to: pages.routines, label: 'Daily routines', icon: ListChecks },
+  { to: pages.weekly, label: 'Weekly routines', icon: CalendarIcon },
   { to: pages.fourWeek, label: '4-week routines', icon: CalendarClock },
+];
+const planPages: NavItem[] = [
+  { to: pages.plans, label: 'Plans', icon: Flag },
+  { to: pages.twelveWeek, label: '12-week routines', icon: Target },
+  { to: pages.mandalarts, label: 'Mandalart', icon: Grid2x2 },
+];
+const reviewPages: NavItem[] = [
   { to: pages.records, label: 'Records', icon: History },
   { to: pages.review, label: 'Weekly review', icon: ClipboardCheck },
   { to: pages.stats, label: 'Completion rates', icon: ChartNoAxesColumn },
   { to: pages.level, label: 'Level', icon: Milestone },
-  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
+const otherPages: NavItem[] = [{ to: pages.settings, label: 'Settings', icon: SettingsIcon }];
+// #409 Do, Plan and Review: the phone's More sheet shows these headings; the sidebar lists the pages in this order.
+const navGroups: NavGroup[] = [
+  { heading: 'Do', items: doPages },
+  { heading: 'Plan', items: planPages },
+  { heading: 'Review', items: reviewPages },
+];
+const nav = navOrder(navGroups, otherPages);
 
 function useHealth() {
   const [health, setHealth] = useState<Health>({ state: 'loading' });
@@ -148,6 +160,7 @@ export function App() {
           <AppShell
             appName="Plan · Practice · Routine · Feedback"
             nav={nav}
+            navigation="bottom-tabs"
             actions={<AccountActions />}
             searchContent={searchContent}
           >
@@ -282,6 +295,7 @@ export function App() {
               </Routes>
             </Suspense>
           </AppShell>
+          <PhoneNav groups={navGroups} others={otherPages} />
           <Toaster />
         </SignInGate>
       </BrowserRouter>
