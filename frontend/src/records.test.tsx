@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { weekdayDate } from './format-date';
 import { formatDate } from './lib/format';
@@ -16,6 +16,25 @@ beforeAll(async () => {
 }, 60_000);
 
 const today = '2026-10-22';
+
+// #411 From 768px the day sits under the calendar; on a phone it opens in a bottom sheet. Most tests are the wide case.
+const original = window.matchMedia;
+const screenWidth = (wide: boolean) =>
+  (window.matchMedia = ((query: string) =>
+    ({
+      matches: wide,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList) as typeof window.matchMedia);
+beforeEach(() => screenWidth(true));
+afterEach(() => {
+  window.matchMedia = original;
+});
 
 const summary = (date: string, checked = 0, total = 0, hasDiary = false) => ({
   date,
@@ -267,7 +286,10 @@ test('records cannot be changed from this page', async () => {
   fireEvent.click(dayButton('2026-10-20'));
   await flush();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  // The month field is the only text box: nothing on the day can be typed into.
+  expect(screen.getAllByRole('textbox').map((box) => box.getAttribute('aria-label'))).toEqual([
+    'Go to month',
+  ]);
   expect(api.calls.every((call) => call.method === 'GET')).toBe(true);
 });
 
@@ -485,4 +507,57 @@ test('a request the fake does not know fails the test with a clear message', () 
   expect(() => fetch('/api/unknown')).toThrow('Unexpected request: GET /api/unknown');
   // It is also remembered, so a screen that swallows the error still fails its test afterwards.
   expect(takeUnexpected()).toEqual(['GET /api/unknown']);
+});
+
+test('a day with all routines done is darker than a half-done one, and its name still reads 2/4 style (#411)', async () => {
+  recordsApi();
+  render(<Records />);
+  await flush();
+  // 1/2 done is level 3 (34-66% is level 2): the shade comes from the share done; the name keeps the numbers.
+  expect(dayButton('2026-10-20')).toHaveClass('bg-primary/40');
+  expect(dayButton('2026-10-20')).toHaveAccessibleName(
+    'Tue, Oct 20: daily routines 1/2 done, diary written',
+  );
+  // 0/1 done is the lightest shade; a day with no routines has none.
+  expect(dayButton('2026-10-21')).toHaveClass('bg-accent');
+  for (const shade of ['bg-accent', 'bg-primary/20', 'bg-primary/40'])
+    expect(dayButton('2026-10-01')).not.toHaveClass(shade);
+  expect(
+    screen.getByRole('list', { name: 'Shades by share of routines done' }),
+  ).toBeInTheDocument();
+});
+
+test('a month can be picked from the field as well as with the buttons (#411)', async () => {
+  const { calls } = recordsApi();
+  render(<Records />);
+  await flush();
+  const field = screen.getByRole('textbox', { name: 'Go to month' });
+  fireEvent.change(field, { target: { value: '2026-0' } });
+  expect(calls.map((call) => call.url)).not.toContain('/api/records?month=2026-0');
+  fireEvent.change(field, { target: { value: '2026-09' } });
+  await flush();
+  expect(calls.map((call) => call.url)).toContain('/api/records?month=2026-09');
+  expect(screen.getByRole('region', { name: 'September 2026 calendar' })).toBeInTheDocument();
+});
+
+test('on a phone the chosen day opens in a bottom sheet and the back gesture closes it (#411)', async () => {
+  screenWidth(false);
+  recordsApi();
+  render(<Records />);
+  await flush();
+  // Nothing is open until a day is tapped.
+  expect(
+    screen.queryByRole('region', { name: 'Records for Oct 20, 2026' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(dayButton('2026-10-20'));
+  await flush();
+  const sheet = screen.getByRole('dialog');
+  expect(within(sheet).getByRole('region', { name: 'Records for Oct 20, 2026' })).toBeVisible();
+  // Going back closes the sheet and stays on the page.
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await flush();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'October 2026 calendar' })).toBeVisible();
 });

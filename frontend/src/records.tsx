@@ -1,11 +1,27 @@
-import { useCallback, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
+import { bandLevel } from './components/month-calendar/heatmap-bands';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
+import { MonthField } from './components/ui/month-field';
 import { Notice } from './components/ui/notice';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from './components/ui/sheet';
 import { dateHeading, weekdayDate } from './format-date';
 import { formatDate, serviceToday } from './lib/format';
 import { apiKey, useApiQuery } from './lib/query';
@@ -58,6 +74,21 @@ const monthLabel = (month: string) => {
 // Calendar dates, so the weekday does not depend on the device's time zone.
 const weekdayIndex = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
+// #411 The month as a heatmap: the more of the day's routines were done, the darker the day. The kit heatmap's bands
+// give the level (0 to 4) of a completion rate; the day keeps its own button, so its name can still say "2/4 done".
+// Bands: 1%, 34%, 67% and 100%. Text stays readable on every shade, and the "checked/total" text is always shown.
+const rateBands = [1, 34, 67, 100];
+const shades = [
+  'bg-accent',
+  'bg-primary/20',
+  'bg-primary/40',
+  'bg-primary/60',
+  'bg-primary text-primary-foreground',
+] as const;
+const legend = ['0%', '1–33%', '34–66%', '67–99%', '100%'];
+const levelOf = ({ checked, total }: DaySummary) =>
+  bandLevel(total > 0 ? Math.floor((checked / total) * 100) : undefined, rateBands);
+
 const dayLabel = ({ date, checked, total, hasDiary }: DaySummary) =>
   `${weekdayDate(date)}: daily routines ${checked}/${total} done, diary ${hasDiary ? 'written' : 'not written'}`;
 
@@ -94,7 +125,8 @@ function Calendar({
               aria-current={day.date === data.today ? 'date' : undefined}
               className={cn(
                 'flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 py-1 text-body-sm transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                day.date === selected && 'border-primary',
+                day.total > 0 && shades[levelOf(day)],
+                day.date === selected && 'border-foreground',
                 day.date === data.today && 'font-semibold',
               )}
               onClick={() => onSelect(day.date)}
@@ -108,13 +140,24 @@ function Calendar({
                 aria-hidden
                 className={cn(
                   'size-1.5 rounded-full',
-                  day.hasDiary ? 'bg-primary' : 'bg-transparent',
+                  day.hasDiary ? 'bg-foreground ring-1 ring-background' : 'bg-transparent',
                 )}
               />
             </button>
           </li>
         ))}
       </ol>
+      <ul
+        aria-label="Shades by share of routines done"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground"
+      >
+        {legend.map((text, level) => (
+          <li key={text} className="flex items-center gap-1">
+            <span aria-hidden className={cn('size-3.5 rounded-sm border', shades[level])} />
+            {text}
+          </li>
+        ))}
+      </ul>
       <p className="text-caption text-muted-foreground">A dot marks a day with a diary entry</p>
     </div>
   );
@@ -229,6 +272,35 @@ function dateFromAddress() {
   return real && date >= '2000-01-01' && date <= serviceToday() ? date : null;
 }
 
+const WIDE = '(min-width: 768px)';
+const subscribeWide = (onChange: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+/** True from md (768px) up: the day sits under the calendar. A phone gets false and opens it in a bottom sheet. */
+const useWide = () =>
+  useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+
+// The sheet takes a history entry while it is open, so the back gesture closes the sheet instead of leaving the page.
+function useSheetHistory(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    window.history.pushState({ ...(window.history.state as object | null), daySheet: true }, '');
+    const onPop = () => close();
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      // Closed by the button or a choice, not by going back: remove the entry it added.
+      if ((window.history.state as { daySheet?: boolean } | null)?.daySheet) window.history.back();
+    };
+  }, [open, close]);
+}
+
 // Read-only on purpose: checks and the diary change on their own pages, under their own rules.
 export function Records() {
   // A day named by ?date= opens its month and is chosen at the start.
@@ -279,8 +351,15 @@ export function Records() {
   }, [refetchMonth, refetchDay, selected]);
   useReloadWhenCurrent({ refetch: refetchBoth }, '/api/records');
 
+  const wide = useWide();
+  // On a phone the chosen day opens in a bottom sheet.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  useSheetHistory(sheetOpen && !wide, closeSheet);
+
   const selectDay = (date: string) => {
     setChosen(date);
+    setSheetOpen(true);
     // The same day changes nothing the load depends on, so ask for it again.
     if (date === selected) reloadDay();
   };
@@ -301,12 +380,47 @@ export function Records() {
       <LoadingRegion label="Loading records" shape="card" />
     );
 
+  const detail: ReactNode = (
+    <>
+      <Notice notice={dayNotice} />
+      {dayFailed && (
+        <RetryButton className="self-start" onRetry={reloadDay}>
+          Reload this day's records
+        </RetryButton>
+      )}
+      {!selected ? (
+        <p className="text-body-sm text-muted-foreground">Choose a day to see its records</p>
+      ) : day?.date === selected ? (
+        <DayDetail day={day} />
+      ) : (
+        !dayFailed && <LoadingRegion label="Loading this day's records" shape="cards" />
+      )}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <Card role="region" aria-label={`${monthLabel(data.month)} calendar`}>
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle asHeading="h2">{monthLabel(data.month)}</CardTitle>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <MonthField
+              label="Go to month"
+              value={data.month}
+              min="2000-01"
+              max={data.today.slice(0, 7)}
+              onValueChange={(value) => {
+                // Typing passes through partial months; only a whole month inside the range moves the calendar.
+                if (
+                  /^\d{4}-\d{2}$/.test(value) &&
+                  value >= '2000-01' &&
+                  value <= data.today.slice(0, 7)
+                ) {
+                  if (value !== data.month) moveMonth(value);
+                }
+              }}
+              className="w-40"
+            />
             <Button
               type="button"
               variant="outline"
@@ -337,18 +451,18 @@ export function Records() {
           <Calendar data={data} selected={selected} onSelect={selectDay} />
         </CardContent>
       </Card>
-      <Notice notice={dayNotice} />
-      {dayFailed && (
-        <RetryButton className="self-start" onRetry={reloadDay}>
-          Reload this day's records
-        </RetryButton>
-      )}
-      {!selected ? (
-        <p className="text-body-sm text-muted-foreground">Choose a day to see its records</p>
-      ) : day?.date === selected ? (
-        <DayDetail day={day} />
+      {wide ? (
+        detail
       ) : (
-        !dayFailed && <LoadingRegion label="Loading this day's records" shape="cards" />
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>{selected ? dateHeading(selected, data.today) : 'Day'}</SheetTitle>
+              <SheetDescription className="sr-only">Records of the chosen day</SheetDescription>
+            </SheetHeader>
+            <div className="px-4 pb-6">{detail}</div>
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   );

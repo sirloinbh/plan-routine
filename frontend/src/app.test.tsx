@@ -327,7 +327,8 @@ test('the main menu opens the records page', async () => {
   fireEvent.click(within(menu).getByRole('link', { name: 'Records' }));
   expect(window.location.pathname).toBe('/records');
   expect(await screen.findByRole('heading', { level: 1, name: 'Records' })).toBeInTheDocument();
-  expect(await screen.findByText('No records for this day')).toBeInTheDocument();
+  // A phone opens a day in a sheet only when it is tapped (#411), so the month is what shows.
+  expect(await screen.findByRole('region', { name: /calendar$/ })).toBeInTheDocument();
   window.history.replaceState(null, '', '/');
 });
 
