@@ -50,9 +50,9 @@ const MAX_BODY = 300;
 export function vapidFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): VapidConfig | undefined {
-  const publicKey = env.VAPID_PUBLIC_KEY?.trim();
-  const privateKey = env.VAPID_PRIVATE_KEY?.trim();
-  const subject = env.VAPID_SUBJECT?.trim();
+  const publicKey = env['VAPID_PUBLIC_KEY']?.trim();
+  const privateKey = env['VAPID_PRIVATE_KEY']?.trim();
+  const subject = env['VAPID_SUBJECT']?.trim();
   if (!publicKey || !privateKey || !subject) return undefined;
   return { publicKey, privateKey, subject };
 }
@@ -118,8 +118,8 @@ export async function listSubscriptions(db: PushDb): Promise<PushTarget[]> {
     'SELECT endpoint, p256dh, auth FROM push_subscriptions ORDER BY created_at',
   );
   return rows.map((r) => ({
-    endpoint: String(r.endpoint),
-    keys: { p256dh: String(r.p256dh), auth: String(r.auth) },
+    endpoint: String(r['endpoint']),
+    keys: { p256dh: String(r['p256dh']), auth: String(r['auth']) },
   }));
 }
 
@@ -229,7 +229,7 @@ export function registerPushRoutes(app: Express, options: PushRoutesOptions): vo
           db,
           send,
           { title: 'Test notification', body: 'Notifications work on this device.', url: '/' },
-          { log },
+          log ? { log } : {},
         ),
       );
     } catch (error) {
