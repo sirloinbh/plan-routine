@@ -1,6 +1,6 @@
 // Shared rules for what a request sends, so every refusal stays in English.
 
-const badRequestMessage = 'Invalid request format';
+export const badRequestMessage = 'Invalid request format';
 
 /** For z.object: a body that is an array rather than an object. */
 export const badRequest = { error: badRequestMessage };

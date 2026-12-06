@@ -18,7 +18,7 @@ import {
   updateRoutineSchedule,
 } from './data/routines.js';
 import { bodyId, pathId } from './ids.js';
-import { badRequest, requestBody } from './request-input.js';
+import { badRequest, badRequestMessage, requestBody } from './request-input.js';
 import {
   anchorSettingKey,
   normalizeWeekdays,
@@ -62,7 +62,13 @@ export const moveInput = z.union(
       badRequest,
     ),
   ],
-  { error: 'Send a direction (up or down) or a position' },
+  {
+    // An array or a bare value is the same refusal as on every other route; an object with neither field says what to send.
+    error: (issue) =>
+      typeof issue.input === 'object' && issue.input !== null && !Array.isArray(issue.input)
+        ? 'Send a direction (up or down) or a position'
+        : badRequestMessage,
+  },
 );
 
 // The whole amount setting of a routine at once, so repeating a request changes nothing. The unit may change or go
