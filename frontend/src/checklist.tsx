@@ -11,6 +11,7 @@ import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { ExternalLinkIcon } from './lib/icons';
 import type { NoticeValue } from './lib/use-notice';
+import { cn } from './lib/utils';
 
 export type ChecklistItem = {
   id: number;
@@ -98,7 +99,15 @@ export function Checklist({
                   htmlFor={`check-${item.id}`}
                   className="min-w-0 flex-1 text-body leading-normal font-normal break-words"
                 >
-                  {item.name}
+                  {/* The checkbox says it is done; a "Done:" prefix would change the box's name. */}
+                  <span
+                    className={cn(
+                      'transition-colors duration-200',
+                      item.checked && 'text-muted-foreground line-through',
+                    )}
+                  >
+                    {item.name}
+                  </span>
                   {item.unit && item.targetAmount ? (
                     <span className="block text-body-sm text-muted-foreground">
                       Target {item.targetAmount} {item.unit}

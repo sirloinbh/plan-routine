@@ -248,6 +248,31 @@ export function buildStats(input: {
     return { current, best };
   };
 
+  // #410 Days in a row on which every daily routine that applied was done (the Today page's streak). A day with a
+  // missed routine resets it; a day with nothing but skipped or not-applicable routines, and today while some routine
+  // is still open, change nothing, so an unfinished today never breaks the streak and adds one once it is finished.
+  const dayStreak = (() => {
+    const daily = byCadence('daily');
+    const starts = daily.map((routine) => {
+      const first = firstRecord.get(routine.id);
+      return first && first < routine.createdOn ? first : routine.createdOn;
+    });
+    let current = 0;
+    let best = 0;
+    if (starts.length === 0) return { current, best };
+    for (
+      let date = starts.reduce((a, b) => (a < b ? a : b));
+      date <= today;
+      date = addDays(date, 1)
+    ) {
+      const statuses = daily.map((routine) => statusOf(routine, { start: date, end: date }));
+      if (statuses.includes('missed')) current = 0;
+      else if (!statuses.includes('open') && statuses.includes('done'))
+        best = Math.max(best, (current += 1));
+    }
+    return { current, best };
+  })();
+
   // Totals of the amounts recorded on a routine's checks, for routines with a unit.
   const amountTotal = (routine: StatsRoutine, period: Period) => {
     let total = 0;
@@ -308,6 +333,7 @@ export function buildStats(input: {
     fourWeek: groupTally('four_week'),
     twelveWeek: groupTally('twelve_week'),
     trend,
+    dayStreak,
     items,
   };
 }
