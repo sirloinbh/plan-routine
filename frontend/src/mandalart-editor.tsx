@@ -241,7 +241,7 @@ export function MandalartEditor({
         <h3 id="mandalart-preview" className="text-body font-semibold">
           Preview
         </h3>
-        <MandalartGrid cells={shown} />
+        <MandalartGrid cells={shown} onCellChange={setCell} />
       </section>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" aria-disabled={saving || undefined}>

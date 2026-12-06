@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Button } from './components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -7,7 +8,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from './components/ui/dialog';
-import { blockName, cellLabel, centre } from './mandalart-cells';
+import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from './components/ui/sheet';
+import { blockName, cellAt, cellLabel, centre, subGoalNumber } from './mandalart-cells';
 
 // The main goal is the strongest, the sub-goals (in block 4 and as the centre of each other block) are marked.
 const cellStyle = (block: number, position: number) =>
@@ -21,10 +31,13 @@ function Block({
   cells,
   block,
   large = false,
+  onPick,
 }: {
   cells: string[][];
   block: number;
   large?: boolean;
+  /** #415 When set, a cell is a button that opens it for editing. */
+  onPick?: (block: number, position: number) => void;
 }) {
   return (
     <ol
@@ -39,9 +52,22 @@ function Block({
             large ? 'p-2 text-body' : 'text-caption leading-tight'
           } ${cellStyle(block, position)}`}
         >
-          <span aria-hidden className={large ? '' : 'line-clamp-4'}>
-            {text}
-          </span>
+          {onPick ? (
+            <button
+              type="button"
+              aria-label={`Edit ${cellLabel(cells, block, position)}`}
+              onClick={() => onPick(block, position)}
+              className="flex size-full min-h-0 items-center justify-center text-center focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <span aria-hidden className="line-clamp-4">
+                {text}
+              </span>
+            </button>
+          ) : (
+            <span aria-hidden className={large ? '' : 'line-clamp-4'}>
+              {text}
+            </span>
+          )}
         </li>
       ))}
     </ol>
@@ -49,14 +75,28 @@ function Block({
 }
 
 /** The read-only 9x9 grid as 3x3 blocks. Each block has a button that opens it enlarged, for a phone-sized screen. */
-export function MandalartGrid({ cells }: { cells: string[][] }) {
+export function MandalartGrid({
+  cells,
+  onCellChange,
+}: {
+  cells: string[][];
+  /** #415 Makes the cells editable in a bottom sheet (the editor's preview). */
+  onCellChange?: (block: number, position: number, value: string) => void;
+}) {
   const [zoomed, setZoomed] = useState<number | null>(null);
+  const [picked, setPicked] = useState<{ block: number; position: number } | null>(null);
   return (
     <>
       <div className="mx-auto grid w-full max-w-3xl grid-cols-3 gap-2" data-testid="mandalart-grid">
         {cells.map((_, block) => (
           <div key={block} className="flex flex-col gap-1">
-            <Block cells={cells} block={block} />
+            <Block
+              cells={cells}
+              block={block}
+              {...(onCellChange && {
+                onPick: (b: number, p: number) => setPicked({ block: b, position: p }),
+              })}
+            />
             <button
               type="button"
               aria-label={`Zoom in on ${blockName(cells, block)}`}
@@ -83,6 +123,74 @@ export function MandalartGrid({ cells }: { cells: string[][] }) {
           )}
         </DialogContent>
       </Dialog>
+      {onCellChange && (
+        <CellSheet cells={cells} picked={picked} onPick={setPicked} onCellChange={onCellChange} />
+      )}
     </>
+  );
+}
+
+// The centre of an outer block shows its sub-goal, so typing there changes the sub-goal in block 4.
+const owner = (block: number, position: number) =>
+  block !== centre && position === centre
+    ? { block: centre, position: block }
+    : { block, position };
+
+/** #415 One cell in a bottom sheet: its whole text, a field, and Previous or Next through the nine cells of the block. */
+function CellSheet({
+  cells,
+  picked,
+  onPick,
+  onCellChange,
+}: {
+  cells: string[][];
+  picked: { block: number; position: number } | null;
+  onPick: (cell: { block: number; position: number } | null) => void;
+  onCellChange: (block: number, position: number, value: string) => void;
+}) {
+  // Kept while the sheet closes, so it does not flash empty.
+  const at = picked ?? { block: centre, position: centre };
+  const target = owner(at.block, at.position);
+  const go = (step: number) => onPick({ block: at.block, position: at.position + step });
+  const label =
+    target.block === centre && target.position === centre
+      ? 'Main goal'
+      : target.block === centre
+        ? `Sub-goal ${subGoalNumber(target.position)}`
+        : `Action ${subGoalNumber(target.position)} of sub-goal ${subGoalNumber(target.block)}`;
+  return (
+    <Sheet open={picked !== null} onOpenChange={(open) => !open && onPick(null)}>
+      <SheetContent side="bottom" className="p-4">
+        <SheetHeader className="p-0">
+          <SheetTitle>{blockName(cells, at.block)}</SheetTitle>
+          <SheetDescription>Cell {at.position + 1} of 9 in this block.</SheetDescription>
+        </SheetHeader>
+        <p className="min-h-6 text-body wrap-anywhere" data-testid="cell-full-text">
+          {cellAt(cells, at.block, at.position) || 'Empty'}
+        </p>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="mandalart-sheet-cell">{label}</Label>
+          <Input
+            id="mandalart-sheet-cell"
+            value={cellAt(cells, target.block, target.position)}
+            maxLength={100}
+            onChange={(event) => onCellChange(target.block, target.position, event.target.value)}
+          />
+        </div>
+        <div className="flex justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={at.position === 0}
+            onClick={() => go(-1)}
+          >
+            Previous cell
+          </Button>
+          <Button type="button" disabled={at.position === 8} onClick={() => go(1)}>
+            Next cell
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

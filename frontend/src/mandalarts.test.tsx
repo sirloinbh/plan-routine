@@ -1,8 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
-import { cellLabel } from './mandalart-cells';
+import { cellLabel, mirrorGrid } from './mandalart-cells';
 import { MandalartGrid } from './mandalart-grid';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { findLive } from './test/live';
@@ -142,4 +143,42 @@ test('cell names tell the role of each cell', () => {
   expect(cellLabel(cells, 4, 5)).toBe('Sub-goal 5: empty');
   expect(cellLabel(cells, 8, 4)).toBe('Sub-goal 8 (centre of its block): empty');
   expect(cellLabel(cells, 2, 3)).toBe('Action 4 of sub-goal 3: empty');
+});
+
+test('an editable grid opens a cell in a bottom sheet and steps through the block in order (#415)', async () => {
+  function Editable() {
+    const [cells, setCells] = useState(() => mirrorGrid(filled()));
+    return (
+      <MandalartGrid
+        cells={mirrorGrid(cells)}
+        onCellChange={(block, position, value) =>
+          setCells((current) =>
+            current.map((row, b) =>
+              b === block ? row.map((text, p) => (p === position ? value : text)) : row,
+            ),
+          )
+        }
+      />
+    );
+  }
+  render(<Editable />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Edit Action 2 of sub-goal 1: In bed by 11' }),
+  );
+  const sheet = await screen.findByRole('dialog', { name: 'Sub-goal 1: Sleep well' });
+  expect(within(sheet).getByTestId('cell-full-text')).toHaveTextContent('In bed by 11');
+  fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'In bed by 10' } });
+  expect(within(sheet).getByTestId('cell-full-text')).toHaveTextContent('In bed by 10');
+  // Next goes through the nine cells in order, and Previous goes back.
+  const label = () => within(sheet).getByRole<HTMLInputElement>('textbox').labels?.[0]?.textContent;
+  const seen = [label()];
+  for (let step = 0; step < 7; step++) {
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Next cell' }));
+    seen.push(label());
+  }
+  // The block's centre is its sub-goal, edited as the sub-goal.
+  expect(seen).toContain('Sub-goal 1');
+  expect(within(sheet).getByRole('button', { name: 'Next cell' })).toBeDisabled();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Previous cell' }));
+  expect(within(sheet).getByRole('button', { name: 'Next cell' })).toBeEnabled();
 });
