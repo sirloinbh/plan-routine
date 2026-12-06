@@ -109,7 +109,11 @@ test('bad ids, directions and cadences are English 400s', async () => {
       body: { direction: 'left' },
     });
     assert.equal(badDirection.status, 400);
-    assert.equal(badDirection.data['error'], 'Direction must be up or down');
+    assert.equal(badDirection.data['error'], 'Send a direction (up or down) or a position');
+    for (const position of [-1, 1.5, '2', 1000]) {
+      const bad = await call('/api/routines/1/move', { method: 'POST', body: { position } });
+      assert.equal(bad.status, 400, `position ${position}`);
+    }
     const badCadence = await call('/api/routines?cadence=monthly');
     assert.equal(badCadence.status, 400);
     assert.equal(

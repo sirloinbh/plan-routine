@@ -3154,7 +3154,7 @@
     },
     "/api/routines/{id}/move": {
       "post": {
-        "summary": "Move a routine one place up or down within its group; returns the group",
+        "summary": "Move a routine one place up or down within its group, or to a position in it (counted from 0; past the end means the last place); returns the group",
         "parameters": [
           {
             "name": "id",
@@ -4420,18 +4420,35 @@
         ]
       },
       "RoutineMove": {
-        "type": "object",
-        "properties": {
-          "direction": {
-            "type": "string",
-            "enum": [
-              "up",
-              "down"
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ]
+              }
+            },
+            "required": [
+              "direction"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 999
+              }
+            },
+            "required": [
+              "position"
             ]
           }
-        },
-        "required": [
-          "direction"
         ]
       },
       "DiaryEntry": {
