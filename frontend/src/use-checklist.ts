@@ -135,6 +135,8 @@ export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFai
         method: checked ? 'PUT' : 'DELETE',
       });
       setChecked(itemDate, item.id, checked);
+      // #410 The day streak on the Today page comes from the stats.
+      void client.invalidateQueries({ queryKey: apiKey('/api/stats') });
     } catch (cause) {
       error(cause);
       // A 404 usually means the list is stale (the routine was archived elsewhere).
@@ -179,6 +181,7 @@ export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFai
         ...(skipped ? { body: { reason } } : {}),
       });
       setSkip(itemDate, item.id, skipped, reason || null);
+      void client.invalidateQueries({ queryKey: apiKey('/api/stats') });
     } catch (cause) {
       error(cause);
       void refetch();

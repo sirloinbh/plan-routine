@@ -29,6 +29,7 @@ function checklistApi(seed: Seed[] = [], options: { failWrites?: string } = {}) 
   const checks = new Set<string>();
   const writes: { method: string; path: string }[] = [];
   let serverToday = today;
+  const stats = { dayStreak: { current: 3, best: 9 } };
   let failNextLoad = false;
   let heldWrite: (() => void) | null = null;
   let holdWrites = false;
@@ -43,6 +44,9 @@ function checklistApi(seed: Seed[] = [], options: { failWrites?: string } = {}) 
       const method = init?.method ?? 'GET';
       const { pathname } = new URL(url, 'http://localhost');
       const check = /^\/api\/routines\/(\d+)\/checks\/(\d{4}-\d{2}-\d{2})$/.exec(pathname);
+      // #410 The Today streak reads the stats.
+      if (method === 'GET' && pathname === '/api/stats')
+        return reply(200, { dayStreak: stats.dayStreak });
       const known =
         method === 'GET'
           ? pathname === '/api/checklist'
@@ -91,6 +95,7 @@ function checklistApi(seed: Seed[] = [], options: { failWrites?: string } = {}) 
     writes,
     archiveElsewhere: (id: number) => (routines = routines.filter((r) => r.id !== id)),
     setToday: (date: string) => (serverToday = date),
+    setStreak: (current: number) => (stats.dayStreak = { current, best: 9 }),
     failNextLoad: () => (failNextLoad = true),
     holdWrites: () => (holdWrites = true),
     holdNextLoad: () => (holdNextLoad = true),
@@ -584,4 +589,33 @@ test('after a retry succeeds, focus is on the page rather than lost', async () =
   fireEvent.click(retry);
   await box('Wake at 6');
   expect(screen.getByRole('region', { name: 'Today' })).toHaveFocus();
+});
+
+test('the streak of full days shows beside the date and follows the last check without a reload (#410)', async () => {
+  const api = checklistApi(seed);
+  render(<DailyChecklist />);
+  expect(await screen.findByText('3 days streak')).toBeInTheDocument();
+  expect(screen.getByText('Best 9')).toBeInTheDocument();
+  expect(screen.queryByText('All done')).not.toBeInTheDocument();
+  fireEvent.click(await box('Wake at 6'));
+  fireEvent.click(await box('Drink water'));
+  await flush();
+  expect(screen.queryByText('All done')).not.toBeInTheDocument();
+  // The server counts today once the last routine is done.
+  api.setStreak(4);
+  fireEvent.click(await box('Squats'));
+  expect(await screen.findByText('4 days streak')).toBeInTheDocument();
+  expect(await screen.findByText('All done')).toBeInTheDocument();
+  expect(await screen.findByText('All routines for this day are done.')).toBeInTheDocument();
+  // Unchecking one takes the stamp back.
+  fireEvent.click(await box('Squats'));
+  await waitFor(() => expect(screen.queryByText('All done')).not.toBeInTheDocument());
+});
+
+test('a checked routine is crossed out and an open one is not (#410)', async () => {
+  checklistApi(seed);
+  render(<DailyChecklist />);
+  fireEvent.click(await box('Wake at 6'));
+  await waitFor(() => expect(screen.getByText('Wake at 6')).toHaveClass('line-through'));
+  expect(screen.getByText('Drink water')).not.toHaveClass('line-through');
 });

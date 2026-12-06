@@ -310,6 +310,43 @@ test('daily streaks: a miss resets, skips neither break nor extend, today open d
   ]);
 });
 
+test('the day streak counts days on which every daily routine was done (#410)', () => {
+  const routines = [
+    routine({ id: 1, createdOn: '2026-10-10' }),
+    routine({ id: 2, createdOn: '2026-10-10' }),
+    // Not daily: it never takes part.
+    routine({ id: 3, cadence: 'weekly', category: null, createdOn: '2026-10-10' }),
+  ];
+  const dayStreak = (checks: ReturnType<typeof check>[], skips: ReturnType<typeof check>[] = []) =>
+    buildStats({ today, anchorDate, routines, checks, skips }).dayStreak;
+  const both = (dates: string[]) => dates.flatMap((d) => [check(1, d), check(2, d)]);
+  // Both done 10-10..10-12, only one on 10-13 (a miss), both 10-14..10-21; today (10-22) open.
+  const full = ['10', '11', '12', '14', '15', '16', '17', '18', '19', '20', '21'].map(
+    (d) => `2026-10-${d}`,
+  );
+  assert.deepEqual(dayStreak([...both(full), check(1, '2026-10-13')]), { current: 8, best: 8 });
+  // Finishing today adds one without a reload; one routine left open leaves it as it was.
+  assert.deepEqual(dayStreak([...both([...full, today]), check(1, '2026-10-13')]), {
+    current: 9,
+    best: 9,
+  });
+  assert.deepEqual(dayStreak([...both(full), check(1, '2026-10-13'), check(1, today)]), {
+    current: 8,
+    best: 8,
+  });
+  // A skipped routine is not a miss: with the other one done, 10-13 is a full day and the run is 10-10 to 10-21.
+  assert.deepEqual(dayStreak([...both(full), check(1, '2026-10-13')], [check(2, '2026-10-13')]), {
+    current: 12,
+    best: 12,
+  });
+  // Nothing recorded: no streak. No daily routines at all: no streak.
+  assert.deepEqual(dayStreak([]), { current: 0, best: 0 });
+  assert.deepEqual(
+    buildStats({ today, anchorDate, routines: [routines[2]!], checks: [] }).dayStreak,
+    { current: 0, best: 0 },
+  );
+});
+
 test('streaks count periods of the routine cadence and ignore times before it existed', () => {
   const weekly = routine({ id: 2, cadence: 'weekly', category: null, createdOn: '2026-09-27' });
   // Weeks from 09-27: done 09-27, 10-04; missed 10-11; done 10-18 (running, so it counts).
