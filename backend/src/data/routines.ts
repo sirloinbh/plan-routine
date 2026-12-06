@@ -76,8 +76,11 @@ export async function renameRoutine(db: Db, id: number, name: string) {
   return rows[0];
 }
 
-// Swaps the routine with its neighbour and renumbers the group 0..n. Run it in a transaction (it locks the group).
-export async function moveRoutine(client: PoolClient, id: number, direction: 'up' | 'down') {
+export type RoutineMove = { direction: 'up' | 'down' } | { position: number };
+
+// Swaps the routine with its neighbour, or puts it at `position` (past the end means the last place), and renumbers
+// the group 0..n. Run it in a transaction (it locks the group).
+export async function moveRoutine(client: PoolClient, id: number, move: RoutineMove) {
   const target = await client.query<{ cadence: string; category: string | null }>(
     'SELECT cadence, category FROM routines WHERE id = $1 AND archived_at IS NULL',
     [id],
@@ -102,12 +105,17 @@ export async function moveRoutine(client: PoolClient, id: number, direction: 'up
     // Archived by another request between the two reads.
     throw new HttpError(404, routineNotFound);
   }
-  const swapWith = direction === 'up' ? index - 1 : index + 1;
-  const moving = ids[index];
-  const other = ids[swapWith];
-  if (moving !== undefined && other !== undefined) {
-    ids[index] = other;
-    ids[swapWith] = moving;
+  if ('position' in move) {
+    const [moving] = ids.splice(index, 1);
+    if (moving !== undefined) ids.splice(Math.min(move.position, ids.length), 0, moving);
+  } else {
+    const swapWith = move.direction === 'up' ? index - 1 : index + 1;
+    const moving = ids[index];
+    const other = ids[swapWith];
+    if (moving !== undefined && other !== undefined) {
+      ids[index] = other;
+      ids[swapWith] = moving;
+    }
   }
   await client.query(
     `UPDATE routines SET sort_order = ordered.position - 1, updated_at = now()

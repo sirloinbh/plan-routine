@@ -291,7 +291,8 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'POST /api/routines/:id/move': {
-    summary: 'Move a routine one place up or down within its group; returns the group',
+    summary:
+      'Move a routine one place up or down within its group, or to a position in it (counted from 0; past the end means the last place); returns the group',
     body: ['RoutineMove', moveInput],
     status: [200, 400, 404],
   },

@@ -217,6 +217,19 @@ export function useRoutineList(cadence: string) {
     requestFocus([same, other, focusKeys.edit(routine.id), focusKeys.add(draftKey)]);
   };
 
+  // #413 A drop: the routine goes to `position` (counted from 0) in one request. The sortable list keeps focus on
+  // the grip itself, so no focus is requested here.
+  const moveTo = (routine: Routine, position: number) =>
+    run(
+      () =>
+        write.mutateAsync({
+          path: `/api/routines/${routine.id}/move`,
+          method: 'POST',
+          body: { position },
+        }),
+      `Moved the routine '${routine.name}' to place ${position + 1}`,
+    );
+
   // `neighbours` are the next places to land, because the routine's own row is about to go.
   const archive = async (routine: Routine, neighbours: number[], draftKey: string) => {
     const ok = await run(
@@ -346,6 +359,7 @@ export function useRoutineList(cadence: string) {
     add,
     rename,
     move,
+    moveTo,
     archive,
     setDraft,
     setEditing,

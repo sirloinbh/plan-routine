@@ -43,9 +43,26 @@ export const routineId = pathId('Invalid routine ID');
 
 const idParam = z.object({ id: routineId });
 export const renameInput = z.object({ name: routineName }, badRequest);
-export const moveInput = z.object(
-  { direction: z.enum(['up', 'down'], { error: 'Direction must be up or down' }) },
-  badRequest,
+// One step up or down, or straight to a place in the group (`position`, counted from 0: the last place is the
+// number of routines minus one). Dragging a routine five places is one request with `position` (#413).
+export const moveInput = z.union(
+  [
+    z.object(
+      { direction: z.enum(['up', 'down'], { error: 'Direction must be up or down' }) },
+      badRequest,
+    ),
+    z.object(
+      {
+        position: z
+          .number({ error: 'Position must be a whole number from 0' })
+          .int({ error: 'Position must be a whole number from 0' })
+          .min(0, { error: 'Position must be a whole number from 0' })
+          .max(999, { error: 'Position must be a whole number from 0' }),
+      },
+      badRequest,
+    ),
+  ],
+  { error: 'Send a direction (up or down) or a position' },
 );
 
 // The whole amount setting of a routine at once, so repeating a request changes nothing. The unit may change or go
@@ -100,13 +117,13 @@ export function routineRoutes(pool: Pool, today: () => string) {
     res.json({ routine: await renameRoutine(pool, id, name) });
   });
 
-  // Swaps the routine with its neighbour and renumbers the group 0..n in one transaction.
+  // Swaps the routine with its neighbour, or puts it at a position, and renumbers the group 0..n in one transaction.
   router.post('/:id/move', async (req, res) => {
     const { id } = idParam.parse(req.params);
-    const { direction } = moveInput.parse(requestBody(req.body));
+    const move = moveInput.parse(requestBody(req.body));
     const reply = await inTransaction(pool, async (client) => ({
       status: 200,
-      body: { routines: await moveRoutine(client, id, direction) },
+      body: { routines: await moveRoutine(client, id, move) },
     }));
     res.status(reply.status).json(reply.body);
   });

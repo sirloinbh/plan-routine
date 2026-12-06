@@ -80,6 +80,13 @@ function routineApi(seed: Seed[] = []) {
         const group = routines
           .filter((r) => r.category === found.category)
           .sort((a, b) => a.sortOrder - b.sortOrder);
+        if (typeof body.position === 'number') {
+          // #413 To a place in one step, then the group is numbered again.
+          const ordered = group.filter((r) => r !== found);
+          ordered.splice(Math.min(body.position, ordered.length), 0, found);
+          ordered.forEach((r, place) => (r.sortOrder = place));
+          return reply(200, {});
+        }
         const other = group[group.indexOf(found) + (body.direction === 'up' ? -1 : 1)];
         if (other) [found.sortOrder, other.sortOrder] = [other.sortOrder, found.sortOrder];
         return reply(200, {});
@@ -113,7 +120,7 @@ const region = (label: string) => screen.getByRole('region', { name: `${label} r
 const names = (label: string) =>
   within(region(label))
     .queryAllByRole('listitem')
-    .map((li) => li.firstElementChild?.textContent);
+    .map((li) => li.querySelector('span')?.textContent);
 
 test('groups routines by category in the backend order and by sort order inside a group', () => {
   const groups = groupByCategory([
@@ -665,7 +672,7 @@ test('a unit and target can be set when adding, and are shown in the list (#246)
   fireEvent.change(within(reading).getByRole('combobox', { name: /^Unit for the new Reading/ }), {
     target: { value: ' pages ' },
   });
-  fireEvent.change(within(reading).getByRole('spinbutton', { name: /^Target amount/ }), {
+  fireEvent.change(within(reading).getByRole('textbox', { name: /^Target amount/ }), {
     target: { value: '20' },
   });
   fireEvent.click(within(reading).getByRole('button', { name: 'Add' }));
@@ -700,7 +707,7 @@ test('a unit and target are added later and can then change (#276)', async () =>
   fireEvent.change(within(reading).getByRole('combobox', { name: 'Unit for Read' }), {
     target: { value: ' pages ' },
   });
-  fireEvent.change(within(reading).getByRole('spinbutton', { name: 'Target amount for Read' }), {
+  fireEvent.change(within(reading).getByRole('textbox', { name: 'Target amount for Read' }), {
     target: { value: '20' },
   });
   fireEvent.click(within(reading).getByRole('button', { name: 'Save' }));
@@ -719,7 +726,7 @@ test('a unit and target are added later and can then change (#276)', async () =>
   fireEvent.change(within(reading).getByRole('combobox', { name: 'Unit for Read' }), {
     target: { value: 'chapters' },
   });
-  fireEvent.change(within(reading).getByRole('spinbutton', { name: 'Target amount for Read' }), {
+  fireEvent.change(within(reading).getByRole('textbox', { name: 'Target amount for Read' }), {
     target: { value: '' },
   });
   fireEvent.click(within(reading).getByRole('button', { name: 'Save' }));
@@ -780,7 +787,7 @@ test('a weekly routine switches between once and several times a week with a not
   fireEvent.click(button);
   const form = screen.getByRole('form', { name: 'Schedule of Clean' });
   expect(within(form).getByText(/day each check was made is lost/)).toBeInTheDocument();
-  fireEvent.change(within(form).getByRole('combobox', { name: 'Times per week for Clean' }), {
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Times per week for Clean' }), {
     target: { value: '3' },
   });
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
@@ -791,4 +798,45 @@ test('a weekly routine switches between once and several times a week with a not
     body: { timesPerWeek: 3 },
   });
   expect(screen.queryByRole('form', { name: 'Schedule of Clean' })).toBeNull();
+});
+
+test('a routine picked up by its grip and moved with the keys is one request with its new place (#413)', async () => {
+  const api = routineApi([
+    { id: 1, name: 'Wake at 6', category: 'wake' },
+    { id: 2, name: 'Drink water', category: 'wake' },
+    { id: 3, name: 'Stretch', category: 'wake' },
+  ]);
+  render(<DailyRoutines />);
+  await screen.findByText('Wake at 6');
+  const grip = screen.getByRole('button', { name: 'Reorder Wake at 6' });
+  grip.focus();
+  fireEvent.keyDown(grip, { key: ' ' });
+  fireEvent.keyDown(grip, { key: 'ArrowDown' });
+  await waitFor(() => expect(names('Wake-up')).toEqual(['Drink water', 'Wake at 6', 'Stretch']));
+  // A swap of neighbours reads the same either way; one request puts the pair in the new order.
+  expect(api.writes).toEqual([
+    { method: 'POST', path: '/api/routines/2/move', body: { position: 0 } },
+  ]);
+  // The buttons are still there as the plain way.
+  expect(screen.getByRole('button', { name: 'Move Stretch up' })).toBeEnabled();
+});
+
+test('the times a week is a stepper from once to 7, and once is saved as no count (#413)', async () => {
+  const api = routineApi([{ id: 8, name: 'Clean', cadence: 'weekly', category: null }]);
+  render(<WeeklyRoutines />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Set the schedule of Clean' }));
+  const form = screen.getByRole('form', { name: 'Schedule of Clean' });
+  const field = within(form).getByRole('textbox', { name: 'Times per week for Clean' });
+  expect(field).toHaveValue('1');
+  fireEvent.click(within(form).getByRole('button', { name: 'Increase times per week for Clean' }));
+  expect(field).toHaveValue('2');
+  fireEvent.click(within(form).getByRole('button', { name: 'Decrease times per week for Clean' }));
+  expect(field).toHaveValue('1');
+  // Typing past the limit is not taken.
+  fireEvent.change(field, { target: { value: '9' } });
+  expect(field).toHaveValue('1');
+  fireEvent.click(within(form).getByRole('button', { name: 'Increase times per week for Clean' }));
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  expect(must(api.writes[0]).body).toEqual({ timesPerWeek: 2 });
 });

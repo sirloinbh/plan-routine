@@ -40,13 +40,30 @@ test(
 
         const reply = await inTransaction(pool, async (tx) => ({
           status: 200,
-          body: await moveRoutine(tx, second.id, 'up'),
+          body: await moveRoutine(tx, second.id, { direction: 'up' }),
         }));
         const moved = (reply.body as { id: number }[]).filter((row) => ids.includes(row.id));
         assert.deepEqual(
           moved.map((row) => row.id),
           [second.id, first.id],
         );
+
+        // A position puts the routine there in one step (#413): back to the end, then to the front.
+        const toPosition = async (id: number, position: number) =>
+          (
+            await inTransaction(pool, async (tx) => ({
+              status: 200,
+              body: await moveRoutine(tx, id, { position }),
+            }))
+          ).body as { id: number }[];
+        const third = await insertRoutine(pool, base('Data three'));
+        ids.push(third.id);
+        const only = (rows: { id: number }[]) =>
+          rows.map((row) => row.id).filter((id) => ids.includes(id));
+        assert.deepEqual(only(await toPosition(second.id, 999)), [first.id, third.id, second.id]);
+        const front = await toPosition(second.id, 0);
+        assert.equal(front[0]?.id, second.id);
+        assert.deepEqual(only(front), [second.id, first.id, third.id]);
 
         const renamed = await renameRoutine(pool, first.id, 'Data uno');
         assert.equal(renamed.name, 'Data uno');
