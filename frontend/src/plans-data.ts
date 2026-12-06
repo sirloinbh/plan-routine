@@ -20,7 +20,9 @@ export type PlansData = {
 
 export const plansPath = '/api/plans';
 
-export const horizons: { value: PlanHorizon; label: string; title: string; empty: string }[] = [
+type HorizonInfo = { value: PlanHorizon; label: string; title: string; empty: string };
+// Non-empty, so the first entry is always there as the fallback.
+export const horizons: [HorizonInfo, ...HorizonInfo[]] = [
   { value: 'week', label: 'This week', title: 'This week', empty: 'No plans for this week yet' },
   {
     value: 'twelve_week',

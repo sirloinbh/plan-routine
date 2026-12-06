@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 
 import type { Db } from './routines.js';
+import { onlyRow } from './rows.js';
 
 // Queries for Mandalarts and their 81 cells. Routes validate input, mirror the grid and call these.
 
@@ -43,12 +44,13 @@ export async function insertMandalart(client: PoolClient, title: string) {
     `INSERT INTO mandalarts (title) VALUES ($1) RETURNING ${columns}`,
     [title],
   );
+  const inserted = onlyRow(rows);
   await client.query(
     `INSERT INTO mandalart_cells (mandalart_id, block, position)
      SELECT $1, b, p FROM generate_series(0, 8) AS b, generate_series(0, 8) AS p`,
-    [rows[0].id],
+    [inserted.id],
   );
-  return rows[0];
+  return inserted;
 }
 
 /** True when the Mandalart exists. */

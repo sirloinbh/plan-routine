@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { DailyChecklist } from './daily-checklist';
 import { formatDate } from './lib/format';
 import { findLive, getLive, queryLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 import { unexpectedRequest } from './test/unexpected-request';
 
@@ -222,7 +223,7 @@ test('another day keeps its own checks and the date buttons stop at the range en
 
   for (let step = 0; step < 7; step++) {
     fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    await screen.findByRole('heading', { level: 2, name: formatDate(editable[6 - step]) });
+    await screen.findByRole('heading', { level: 2, name: formatDate(must(editable[6 - step])) });
   }
   expect(screen.getByRole('button', { name: 'Previous day' })).toBeDisabled();
 });

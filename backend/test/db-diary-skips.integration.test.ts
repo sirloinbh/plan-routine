@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test(
   'the diary lists a skipped routine as skipped with its reason and leaves it out of the total',
@@ -13,7 +14,7 @@ test(
         `INSERT INTO routines (name, cadence, category, created_at)
          VALUES ('Diary skip test', 'daily', 'care', '2026-01-01T00:00:00Z') RETURNING id`,
       );
-      const id = rows[0].id;
+      const id = must(rows[0]).id;
       try {
         await withApi(
           pool,

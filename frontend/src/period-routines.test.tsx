@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { FourWeekRoutines, WeeklyRoutines } from './period-routines';
 import { queryLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 
 type Seed = { id: number; name: string };
@@ -33,7 +34,7 @@ function weeklyApi(seed: Seed[] = []) {
   let failChecklistLoads = 0;
   let failListLoads = 0;
   const checks = new Set<string>();
-  const writes: { method: string; path: string; body?: unknown }[] = [];
+  const writes: { method: string; path: string; body?: unknown | undefined }[] = [];
   const reply = (status: number, body: unknown) =>
     Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
   vi.stubGlobal(
@@ -41,7 +42,7 @@ function weeklyApi(seed: Seed[] = []) {
     vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/project-links') return reply(200, { projects: [] });
       const method = init?.method ?? 'GET';
-      const path = url.split('?')[0];
+      const path = must(url.split('?')[0]);
       const serverError = () => reply(500, { error: 'A server error occurred' });
       if (method === 'GET' && path === '/api/routines') {
         if (failListLoads > 0) {
@@ -68,11 +69,12 @@ function weeklyApi(seed: Seed[] = []) {
       const body = init?.body
         ? (JSON.parse(String(init.body)) as Record<string, string>)
         : undefined;
+      const field = (key: string) => must(body?.[key], `the ${key} field of the body`);
       writes.push({ method, path, body });
       if (method === 'POST' && path === '/api/routines') {
         const routine = {
           id: nextId++,
-          name: body!.name,
+          name: field('name'),
           cadence: 'weekly',
           category: null,
           sortOrder: routines.length,
@@ -85,7 +87,7 @@ function weeklyApi(seed: Seed[] = []) {
       const found = routines.find((r) => r.id === id);
       if (!found) return reply(404, { error: 'Routine not found' });
       if (action === 'checks') {
-        const key = `${id}/${weekStart(date)}`;
+        const key = `${id}/${weekStart(must(date))}`;
         if (method === 'PUT') checks.add(key);
         else checks.delete(key);
         return reply(200, {});
@@ -93,11 +95,11 @@ function weeklyApi(seed: Seed[] = []) {
       if (action === 'archive') routines = routines.filter((r) => r !== found);
       if (action === 'move') {
         const sorted = [...routines].sort((a, b) => a.sortOrder - b.sortOrder);
-        const other = sorted[sorted.indexOf(found) + (body!.direction === 'up' ? -1 : 1)];
+        const other = sorted[sorted.indexOf(found) + (body?.['direction'] === 'up' ? -1 : 1)];
         if (other) [found.sortOrder, other.sortOrder] = [other.sortOrder, found.sortOrder];
         routines = [...routines].sort((a, b) => a.sortOrder - b.sortOrder);
       }
-      if (method === 'PATCH') found.name = body!.name;
+      if (method === 'PATCH') found.name = field('name');
       return reply(200, {});
     }),
   );
@@ -140,7 +142,7 @@ const seed = [
 
 // The four-week page shares the weekly page's code, so only what differs is checked here.
 function fourWeekApi(remainingDays: number) {
-  const writes: { method: string; path: string; body?: unknown }[] = [];
+  const writes: { method: string; path: string; body?: unknown | undefined }[] = [];
   const routines = [
     { id: 1, name: 'Wash bedding', cadence: 'four_week', category: null, sortOrder: 0 },
   ];
@@ -421,7 +423,7 @@ const manage = () => screen.getByRole('region', { name: 'Manage weekly routines'
 const checklistNames = () =>
   within(thisWeek())
     .getAllByRole('checkbox')
-    .map((checkbox) => (checkbox as HTMLInputElement).labels?.[0].textContent);
+    .map((checkbox) => must((checkbox as HTMLInputElement).labels?.[0]).textContent);
 
 test('renaming and reordering show in the checklist too', async () => {
   const api = weeklyApi(seed);

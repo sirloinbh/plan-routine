@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Fake pool that answers by matching the SQL and records every query. The real SQL runs in the DB test.
 function fakePool({
@@ -55,7 +56,7 @@ test('skipping stores the trimmed reason for the period holding the date', async
     },
     { today },
   );
-  assert.deepEqual(writes(queries, 'INSERT INTO routine_skips')[0].params, [
+  assert.deepEqual(must(writes(queries, 'INSERT INTO routine_skips')[0]).params, [
     1,
     '2026-10-18',
     'Sick day',
@@ -70,11 +71,11 @@ test('a skip needs no reason, and a blank one means none', async () => {
       async (call) => {
         const { status, data } = await call(path, { method: 'PUT', body });
         assert.equal(status, 200);
-        assert.equal(data.reason, null);
+        assert.equal(data['reason'], null);
       },
       { today },
     );
-    assert.equal(writes(queries, 'INSERT INTO routine_skips')[0].params[2], null);
+    assert.equal(must(writes(queries, 'INSERT INTO routine_skips')[0]).params[2], null);
   }
 });
 
@@ -85,7 +86,7 @@ test('a reason over 200 characters is refused, 200 is kept', async () => {
     async (call) => {
       const tooLong = await call(path, { method: 'PUT', body: { reason: 'a'.repeat(201) } });
       assert.equal(tooLong.status, 400);
-      assert.equal(tooLong.data.error, 'Reason must be at most 200 characters');
+      assert.equal(tooLong.data['error'], 'Reason must be at most 200 characters');
       const fits = await call(path, { method: 'PUT', body: { reason: 'a'.repeat(200) } });
       assert.equal(fits.status, 200);
       const array = await call(path, { method: 'PUT', raw: '[]' });
@@ -103,7 +104,7 @@ test('a checked period cannot be skipped, and a skipped period cannot be checked
     async (call) => {
       const { status, data } = await call(path, { method: 'PUT', body: {} });
       assert.equal(status, 409);
-      assert.equal(data.error, 'This period is checked. Uncheck it before skipping it');
+      assert.equal(data['error'], 'This period is checked. Uncheck it before skipping it');
     },
     { today },
   );
@@ -115,7 +116,7 @@ test('a checked period cannot be skipped, and a skipped period cannot be checked
     async (call) => {
       const { status, data } = await call('/api/routines/1/checks/2026-10-21', { method: 'PUT' });
       assert.equal(status, 409);
-      assert.equal(data.error, 'This period is skipped. Remove the skip before checking it');
+      assert.equal(data['error'], 'This period is skipped. Remove the skip before checking it');
       // Unchecking a skipped period changes nothing and stays allowed.
       assert.equal(
         (await call('/api/routines/1/checks/2026-10-21', { method: 'DELETE' })).status,
@@ -135,13 +136,13 @@ test('removing a skip deletes the row for the period and repeating it is fine', 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const { status, data } = await call(path, { method: 'DELETE' });
         assert.equal(status, 200);
-        assert.equal(data.skipped, false);
-        assert.equal(data.reason, null);
+        assert.equal(data['skipped'], false);
+        assert.equal(data['reason'], null);
       }
     },
     { today },
   );
-  assert.deepEqual(writes(queries, 'DELETE FROM routine_skips')[0].params, [1, '2026-10-18']);
+  assert.deepEqual(must(writes(queries, 'DELETE FROM routine_skips')[0]).params, [1, '2026-10-18']);
 });
 
 test('skips follow the editable range and need an active routine', async () => {
@@ -152,10 +153,10 @@ test('skips follow the editable range and need an active routine', async () => {
       for (const method of ['PUT', 'DELETE']) {
         const future = await call('/api/routines/1/skips/2026-10-23', { method });
         assert.equal(future.status, 400);
-        assert.equal(future.data.error, 'Future dates cannot be checked');
+        assert.equal(future.data['error'], 'Future dates cannot be checked');
         const old = await call('/api/routines/1/skips/2026-10-14', { method });
         assert.equal(old.status, 400);
-        assert.equal(old.data.error, 'You can only check today and the 7 days before it');
+        assert.equal(old.data['error'], 'You can only check today and the 7 days before it');
       }
     },
     { today },
@@ -169,7 +170,7 @@ test('skips follow the editable range and need an active routine', async () => {
       for (const method of ['PUT', 'DELETE']) {
         const { status, data } = await call(path, { method });
         assert.equal(status, 404);
-        assert.equal(data.error, 'Routine not found');
+        assert.equal(data['error'], 'Routine not found');
       }
     },
     { today },
@@ -194,16 +195,23 @@ test('an N-per-week routine stores one check per day, and a skip covers the week
     { today },
   );
   // The check and its removal are keyed by the day, not by the week start.
-  assert.deepEqual(writes(queries, 'INSERT INTO routine_checks')[0].params, [
+  assert.deepEqual(must(writes(queries, 'INSERT INTO routine_checks')[0]).params, [
     1,
     '2026-10-21',
     null,
     false,
   ]);
-  assert.deepEqual(writes(queries, 'DELETE FROM routine_checks')[0].params, [1, '2026-10-21']);
+  assert.deepEqual(must(writes(queries, 'DELETE FROM routine_checks')[0]).params, [
+    1,
+    '2026-10-21',
+  ]);
   // Skipping looks for a check anywhere in the week, and stores the skip at the week start.
-  assert.deepEqual(writes(queries, 'BETWEEN')[0].params, [1, '2026-10-18', '2026-10-24']);
-  assert.deepEqual(writes(queries, 'INSERT INTO routine_skips')[0].params, [1, '2026-10-18', null]);
+  assert.deepEqual(must(writes(queries, 'BETWEEN')[0]).params, [1, '2026-10-18', '2026-10-24']);
+  assert.deepEqual(must(writes(queries, 'INSERT INTO routine_skips')[0]).params, [
+    1,
+    '2026-10-18',
+    null,
+  ]);
 });
 
 test('a check can carry an amount for a routine with a unit; repeating without one keeps it (#246)', async () => {
@@ -215,7 +223,7 @@ test('a check can carry an amount for a routine with a unit; repeating without o
         call('/api/routines/1/checks/2026-10-21', { method: 'PUT', body });
       const withAmount = await put({ amount: 20 });
       assert.equal(withAmount.status, 200);
-      assert.equal(withAmount.data.amount, 20);
+      assert.equal(withAmount.data['amount'], 20);
       assert.equal((await put({ amount: null })).status, 200);
       const plain = await put();
       assert.equal(plain.status, 200);
@@ -223,7 +231,7 @@ test('a check can carry an amount for a routine with a unit; repeating without o
       for (const amount of [-1, 'ten', 1e12]) {
         const bad = await put({ amount });
         assert.equal(bad.status, 400);
-        assert.equal(bad.data.error, 'Amount must be a number from 0 to 999999999');
+        assert.equal(bad.data['error'], 'Amount must be a number from 0 to 999999999');
       }
     },
     { today },
@@ -246,7 +254,7 @@ test('an amount for a routine without a unit is refused and nothing is stored (#
         body: { amount: 5 },
       });
       assert.equal(status, 400);
-      assert.equal(data.error, 'This routine has no unit, so it cannot record an amount');
+      assert.equal(data['error'], 'This routine has no unit, so it cannot record an amount');
     },
     { today },
   );

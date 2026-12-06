@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { Plans } from './plans';
 import { findLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 
 configure({ reactStrictMode: true });
@@ -29,7 +30,7 @@ function plansApi(seed: Row[] = []) {
   const rows = [...seed];
   let nextId = 100;
   let failDelete = false;
-  const writes: { method: string; path: string; body?: Record<string, unknown> }[] = [];
+  const writes: { method: string; path: string; body?: Record<string, unknown> | undefined }[] = [];
   const reply = (status: number, body: unknown) =>
     Promise.resolve({
       ok: status < 400,
@@ -61,31 +62,31 @@ function plansApi(seed: Row[] = []) {
         );
         return reply(200, { id });
       }
-      if (!String(body?.title ?? '').trim())
+      if (!String(body?.['title'] ?? '').trim())
         // The same body the API sends (backend/test/plan-routes.test.ts).
         return reply(400, {
           error: 'Enter a title',
           fields: [{ path: 'title', message: 'Enter a title' }],
         });
       const horizon =
-        (body?.horizon as string | undefined) ??
+        (body?.['horizon'] as string | undefined) ??
         rows.find((r) => `/api/plans/${r.id}` === url)!.horizon;
-      const period = periods[horizon];
+      const period = must(periods[horizon]);
       if (method === 'POST') {
         const row: Row = {
           id: nextId++,
           horizon,
           periodStart: period.start,
           periodEnd: period.end,
-          title: String(body?.title).trim(),
-          description: String(body?.description ?? '').trim() || null,
-          status: String(body?.status ?? 'planned'),
+          title: String(body?.['title']).trim(),
+          description: String(body?.['description'] ?? '').trim() || null,
+          status: String(body?.['status'] ?? 'planned'),
         };
         rows.push(row);
         return reply(201, { plan: row });
       }
       const row = rows.find((r) => `/api/plans/${r.id}` === url)!;
-      Object.assign(row, { title: body?.title, status: body?.status });
+      Object.assign(row, { title: body?.['title'], status: body?.['status'] });
       return reply(200, { plan: row });
     }),
   );
@@ -95,8 +96,8 @@ function plansApi(seed: Row[] = []) {
 const plan = (id: number, horizon: string, title: string): Row => ({
   id,
   horizon,
-  periodStart: periods[horizon].start,
-  periodEnd: periods[horizon].end,
+  periodStart: must(periods[horizon]).start,
+  periodEnd: must(periods[horizon]).end,
   title,
   description: null,
   status: 'planned',

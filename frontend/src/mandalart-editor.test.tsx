@@ -5,10 +5,11 @@ import { expect, test, vi } from 'vitest';
 import { emptyGrid, mirrorGrid } from './mandalart-cells';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { findLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 
 type Stored = { id: number; title: string; cells: string[][] };
-type Write = { method: string; path: string; body?: Record<string, unknown> };
+type Write = { method: string; path: string; body?: Record<string, unknown> | undefined };
 
 const reply = (status: number, body: unknown) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(structuredClone(body)) });
@@ -39,7 +40,7 @@ function api(seed: Stored[] = [], options: { failSave?: string } = {}) {
           })),
         });
       if (method === 'POST') {
-        const created = { id: nextId++, title: String(body?.title), cells: emptyGrid() };
+        const created = { id: nextId++, title: String(body?.['title']), cells: emptyGrid() };
         items = [...items, created];
         return reply(201, { mandalart: created });
       }
@@ -50,8 +51,8 @@ function api(seed: Stored[] = [], options: { failSave?: string } = {}) {
         return reply(200, { id });
       }
       if (options.failSave) return reply(400, { error: options.failSave });
-      if (method === 'PATCH') found.title = String(body?.title);
-      if (method === 'PUT') found.cells = mirrorGrid(body?.cells as string[][]);
+      if (method === 'PATCH') found.title = String(body?.['title']);
+      if (method === 'PUT') found.cells = mirrorGrid(body?.['cells'] as string[][]);
       return reply(200, { mandalart: found });
     }),
   );
@@ -72,8 +73,8 @@ function screens(path: string) {
 
 const health = () => {
   const cells = emptyGrid();
-  cells[4][4] = 'Be healthy';
-  cells[4][0] = 'Sleep well';
+  must(cells[4])[4] = 'Be healthy';
+  must(cells[4])[0] = 'Sleep well';
   return { id: 5, title: 'Health', cells };
 };
 // Fields, cells and groups are found by their label text, not by role and name. A role query with a name works out the
@@ -150,11 +151,11 @@ test('editing a sub-goal updates its copy in the matching block before saving, a
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Saved the Mandalart')).toBeInTheDocument();
   const put = writes.find((write) => write.method === 'PUT');
-  const sent = put?.body?.cells as string[][];
+  const sent = put?.body?.['cells'] as string[][];
   expect(put?.path).toBe('/api/mandalarts/5/cells');
-  expect(sent[4][1]).toBe('Eat well');
-  expect(sent[1][4]).toBe('Eat well');
-  expect(sent[1][2]).toBe('No sugar');
+  expect(must(sent[4])[1]).toBe('Eat well');
+  expect(must(sent[1])[4]).toBe('Eat well');
+  expect(must(sent[1])[2]).toBe('No sugar');
   expect(writes.some((write) => write.method === 'PATCH')).toBe(false);
   // Back in the grid view, the saved grid.
   expect(await screen.findByLabelText('Action 3 of sub-goal 2: No sugar')).toBeInTheDocument();
@@ -172,7 +173,7 @@ test('a changed title is saved too, a blank title is refused before any request'
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Saved the Mandalart')).toBeInTheDocument();
   expect(writes.map((write) => write.method)).toEqual(['PUT', 'PATCH']);
-  expect(writes[1].body).toEqual({ title: 'Fitness' });
+  expect(must(writes[1]).body).toEqual({ title: 'Fitness' });
   expect(await screen.findByRole('heading', { name: 'Fitness' })).toBeInTheDocument();
 });
 

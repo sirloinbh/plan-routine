@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Fake pool that answers queries in order and records them. The real SQL runs in the DB tests.
 function scriptedPool(...results: { rows: unknown[] }[]) {
@@ -29,13 +30,13 @@ test('creating a routine records first use, then appends it to its category', as
         body: { name: ' Wake at 6 ', cadence: 'daily', category: 'wake' },
       });
       assert.equal(status, 201);
-      assert.deepEqual(data.routine, wake);
+      assert.deepEqual(data['routine'], wake);
     },
     { today: () => '2026-10-22' },
   );
   // One statement records first use and inserts the routine, so both commit or neither does.
   assert.equal(queries.length, 1);
-  assert.deepEqual(queries[0].params, [
+  assert.deepEqual(must(queries[0]).params, [
     'Wake at 6',
     'daily',
     'wake',
@@ -56,15 +57,15 @@ test('invalid routine input is rejected with English messages before any query',
       body: { name: '  ', cadence: 'daily', category: 'wake' },
     });
     assert.equal(empty.status, 400);
-    assert.equal(empty.data.error, 'Enter a routine name');
+    assert.equal(empty.data['error'], 'Enter a routine name');
     const noCategory = await call('/api/routines', {
       method: 'POST',
       body: { name: 'Exercise', cadence: 'daily' },
     });
-    assert.equal(noCategory.data.error, 'Choose a category for a daily routine');
+    assert.equal(noCategory.data['error'], 'Choose a category for a daily routine');
     const noBody = await call('/api/routines', { method: 'POST' });
     assert.equal(noBody.status, 400);
-    assert.match(String(noBody.data.error), /Enter a routine name/);
+    assert.match(String(noBody.data['error']), /Enter a routine name/);
   });
   assert.equal(queries.length, 0);
 });
@@ -80,12 +81,12 @@ test('renaming trims the name and a missing routine is an English 404', async ()
       body: { name: ' Wake at 6:30 ' },
     });
     assert.equal(renamed.status, 200);
-    assert.equal((renamed.data.routine as { name: string }).name, 'Wake at 6:30');
+    assert.equal((renamed.data['routine'] as { name: string }).name, 'Wake at 6:30');
     const missing = await call('/api/routines/99', { method: 'PATCH', body: { name: 'Exercise' } });
     assert.equal(missing.status, 404);
-    assert.equal(missing.data.error, 'Routine not found');
+    assert.equal(missing.data['error'], 'Routine not found');
   });
-  assert.deepEqual(queries[0].params, ['Wake at 6:30', 1]);
+  assert.deepEqual(must(queries[0]).params, ['Wake at 6:30', 1]);
 });
 
 test('archiving a missing routine is an English 404', async () => {
@@ -93,7 +94,7 @@ test('archiving a missing routine is an English 404', async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/routines/5/archive', { method: 'POST' });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Routine not found');
+    assert.equal(data['error'], 'Routine not found');
   });
 });
 
@@ -102,17 +103,17 @@ test('bad ids, directions and cadences are English 400s', async () => {
   await withApi(pool, async (call) => {
     const badId = await call('/api/routines/abc', { method: 'PATCH', body: { name: 'Exercise' } });
     assert.equal(badId.status, 400);
-    assert.equal(badId.data.error, 'Invalid routine ID');
+    assert.equal(badId.data['error'], 'Invalid routine ID');
     const badDirection = await call('/api/routines/1/move', {
       method: 'POST',
       body: { direction: 'left' },
     });
     assert.equal(badDirection.status, 400);
-    assert.equal(badDirection.data.error, 'Direction must be up or down');
+    assert.equal(badDirection.data['error'], 'Direction must be up or down');
     const badCadence = await call('/api/routines?cadence=monthly');
     assert.equal(badCadence.status, 400);
     assert.equal(
-      badCadence.data.error,
+      badCadence.data['error'],
       'Routine cadence must be daily, weekly, four-week, or twelve-week',
     );
   });
@@ -124,9 +125,9 @@ test('the list can be filtered by cadence', async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/routines?cadence=daily');
     assert.equal(status, 200);
-    assert.deepEqual(data.routines, [wake]);
+    assert.deepEqual(data['routines'], [wake]);
   });
-  assert.deepEqual(queries[0].params, ['daily']);
+  assert.deepEqual(must(queries[0]).params, ['daily']);
 });
 
 test('a project deleted while the link is saved answers 404, not 500', async () => {
@@ -141,7 +142,7 @@ test('a project deleted while the link is saved answers 404, not 500', async () 
       body: { projectLinkId: 5 },
     });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Routine or project not found');
+    assert.equal(data['error'], 'Routine or project not found');
   });
 });
 
@@ -217,7 +218,7 @@ test('a schedule on the wrong cadence or with bad values is an English 400 befor
     for (const [body, message] of cases) {
       const { status, data } = await post(body);
       assert.equal(status, 400, message);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
   });
   assert.equal(queries.length, 0);
@@ -258,11 +259,11 @@ test('a unit and a target are stored with the routine; a target needs a unit (#2
       for (const [body, message] of cases) {
         const { status, data } = await post(body);
         assert.equal(status, 400, message);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
     },
     { today: () => '2026-10-22' },
   );
   assert.equal(queries.length, 1);
-  assert.deepEqual(queries[0].params.slice(7), ['pages', 20]);
+  assert.deepEqual(must(queries[0]).params.slice(7), ['pages', 20]);
 });

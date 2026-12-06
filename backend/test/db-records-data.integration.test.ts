@@ -12,6 +12,7 @@ import {
 } from '../src/data/weekly-review.js';
 import { anchorSettingKey } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
+import { must } from './must.js';
 
 // A day and a week far from any real data. 2091-03-04 is a Sunday.
 const day = '2091-03-04';
@@ -63,8 +64,8 @@ test(
 
         const days = await listMonthDays(pool, day, '2091-03-05');
         assert.equal(days.length, 2);
-        assert.equal(days[0].hasDiary, true);
-        assert.equal(days[1].hasDiary, false);
+        assert.equal(must(days[0]).hasDiary, true);
+        assert.equal(must(days[1]).hasDiary, false);
 
         assert.equal(await findReviewNotes(pool, week), undefined);
         await saveReviewNotes(pool, week, { wentWell: 'A', toChange: null });

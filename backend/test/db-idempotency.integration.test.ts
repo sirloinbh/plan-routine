@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { purgeExpiredKeys } from '../src/standard/idempotency.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // One Idempotency-Key, one record (#405): a repeated create answers with the first result for every create route.
 const creates: { path: string; table: string; column: string; body: (n: string) => unknown }[] = [
@@ -39,12 +40,14 @@ for (const create of creates) {
         const key = crypto.randomUUID();
         const count = async () =>
           Number(
-            (
-              await client.query<{ n: string }>(
-                `SELECT count(*) AS n FROM ${create.table} WHERE ${create.column} = $1`,
-                [name],
-              )
-            ).rows[0].n,
+            must(
+              (
+                await client.query<{ n: string }>(
+                  `SELECT count(*) AS n FROM ${create.table} WHERE ${create.column} = $1`,
+                  [name],
+                )
+              ).rows[0],
+            ).n,
           );
         try {
           await withApi(pool, async (call) => {

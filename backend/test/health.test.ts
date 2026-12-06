@@ -70,10 +70,10 @@ test('a 500 logs request_error with the request ID that the response header carr
         const { headers } = await call('/api/health');
         const logged = lines
           .map((line) => JSON.parse(line) as Record<string, unknown>)
-          .find((line) => line.event === 'request_error');
+          .find((line) => line['event'] === 'request_error');
         assert.ok(logged);
-        assert.equal(logged.requestId, headers.get('x-request-id'));
-        assert.equal(logged.message, 'boom');
+        assert.equal(logged['requestId'], headers.get('x-request-id'));
+        assert.equal(logged['message'], 'boom');
       },
     );
   } finally {
@@ -93,7 +93,7 @@ test('a PostgreSQL duplicate is a 409, bad input a 400 and a Zod error a 400 wit
       async (call) => {
         const response = await call('/api/health');
         assert.equal(response.status, status, code);
-        assert.doesNotMatch(String(response.data.error), /db text/);
+        assert.doesNotMatch(String(response.data['error']), /db text/);
       },
     );
   }
@@ -102,7 +102,7 @@ test('a PostgreSQL duplicate is a 409, bad input a 400 and a Zod error a 400 wit
     async (call) => {
       const { status, data } = await call('/api/periods?date=nope');
       assert.equal(status, 400);
-      assert.equal(typeof data.error, 'string');
+      assert.equal(typeof data['error'], 'string');
     },
   );
 });
@@ -113,7 +113,7 @@ test('unknown API paths return an English 404 JSON body', async () => {
     async (call) => {
       const { status, data } = await call('/api/does-not-exist');
       assert.equal(status, 404);
-      assert.equal(data.error, 'API not found');
+      assert.equal(data['error'], 'API not found');
     },
   );
 });

@@ -23,13 +23,13 @@ test(
               method: 'POST',
               body: { name: 'Skip me', cadence: 'daily', category: 'care' },
             });
-            const id = (data.routine as { id: number }).id;
+            const id = (data['routine'] as { id: number }).id;
             created.push(id);
             const skipPath = `/api/routines/${id}/skips/2026-10-21`;
             const checkPath = `/api/routines/${id}/checks/2026-10-21`;
             const item = async () => {
               const list = await call('/api/checklist?date=2026-10-21');
-              return (list.data.items as { id: number }[]).find((entry) => entry.id === id);
+              return (list.data['items'] as { id: number }[]).find((entry) => entry.id === id);
             };
 
             assert.equal(
@@ -55,7 +55,7 @@ test(
 
             const record = await call('/api/records/2026-10-21');
             const routine = (
-              record.data.routines as { id: number; skipped: boolean; skipReason: string }[]
+              record.data['routines'] as { id: number; skipped: boolean; skipReason: string }[]
             ).find((entry) => entry.id === id);
             assert.deepEqual([routine?.skipped, routine?.skipReason], [true, 'Flu']);
 

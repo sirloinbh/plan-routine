@@ -6,6 +6,7 @@ import { formatDate } from './lib/format';
 import { preloadPages } from './pages';
 import { Records } from './records';
 import { findLive, getLive, queryLive } from './test/live';
+import { must } from './test/must';
 import { render } from './test/render';
 import { takeUnexpected, unexpectedRequest } from './test/unexpected-request';
 
@@ -117,7 +118,7 @@ function recordsApi() {
         failDay = false;
         return serverError();
       }
-      const date = path.pathname.split('/')[3];
+      const date = must(path.pathname.split('/')[3]);
       const response = reply(200, {
         date,
         today: serverToday,

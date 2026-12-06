@@ -12,6 +12,7 @@ import {
 } from '../src/data/goals.js';
 import { inTransaction } from '../src/transaction.js';
 import { url, withClient } from './db-helpers.js';
+import { must } from './must.js';
 
 // A period far from any real data, so the test cannot touch real goals.
 const period = '2090-01-01';
@@ -23,8 +24,8 @@ test(
   () =>
     withClient(async (_client, pool) => {
       try {
-        const first = await insertGoal(pool, period, 'Goal one');
-        const second = await insertGoal(pool, period, 'Goal two');
+        const first = must(await insertGoal(pool, period, 'Goal one'));
+        const second = must(await insertGoal(pool, period, 'Goal two'));
         assert.equal(first.title, 'Goal one');
 
         assert.equal(
@@ -42,7 +43,7 @@ test(
           ]);
           return { status: 200, body: goals };
         });
-        const [reviewed] = reply.body as { achieved: boolean; reviewNote: string }[];
+        const reviewed = must((reply.body as { achieved: boolean; reviewNote: string }[])[0]);
         assert.deepEqual([reviewed.achieved, reviewed.reviewNote], [true, 'Done']);
 
         const listed = await listGoalsUpTo(pool, period);

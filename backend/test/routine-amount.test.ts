@@ -27,10 +27,10 @@ test('a target can be set, changed and cleared on a routine that has a unit', as
   await withApi(pool, async (call) => {
     const set = await call('/api/routines/1/amount', put({ unit: 'pages', targetAmount: 20 }));
     assert.equal(set.status, 200);
-    assert.deepEqual(set.data.routine, { id: 1, unit: 'pages', targetAmount: 20 });
+    assert.deepEqual(set.data['routine'], { id: 1, unit: 'pages', targetAmount: 20 });
     const cleared = await call('/api/routines/1/amount', put({ unit: ' pages ' }));
     assert.equal(cleared.status, 200);
-    assert.equal((cleared.data.routine as { targetAmount: unknown }).targetAmount, null);
+    assert.equal((cleared.data['routine'] as { targetAmount: unknown }).targetAmount, null);
   });
   assert.deepEqual(
     update(queries).map((query) => query.params.slice(0, 3)),
@@ -63,7 +63,7 @@ test('a unit that is set can change or go, and a target needs a unit (#276)', as
     assert.equal((await call('/api/routines/1/amount', put({}))).status, 200);
     const { status, data } = await call('/api/routines/1/amount', put({ targetAmount: 5 }));
     assert.equal(status, 400);
-    assert.equal(data.error, 'Enter a unit for the target');
+    assert.equal(data['error'], 'Enter a unit for the target');
   });
   assert.deepEqual(
     update(queries).map((query) => query.params.slice(0, 2)),
@@ -86,7 +86,7 @@ test('bad values are English 400s before any query, and a missing routine is a 4
     for (const [body, message] of cases) {
       const { status, data } = await call('/api/routines/1/amount', put(body));
       assert.equal(status, 400, message);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
     assert.equal((await call('/api/routines/abc/amount', put({}))).status, 400);
   });
@@ -96,6 +96,6 @@ test('bad values are English 400s before any query, and a missing routine is a 4
   await withApi(missing.pool, async (call) => {
     const { status, data } = await call('/api/routines/9/amount', put({ unit: 'pages' }));
     assert.equal(status, 404);
-    assert.equal(data.error, 'Routine not found');
+    assert.equal(data['error'], 'Routine not found');
   });
 });

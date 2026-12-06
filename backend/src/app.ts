@@ -39,13 +39,13 @@ export const periodsQuery = z.object({ date: calendarDate.optional() });
 export function createApp(
   pool: Pool,
   options: {
-    today?: () => string;
-    auth?: express.RequestHandler;
-    toolsPublicKey?: string;
+    today?: (() => string) | undefined;
+    auth?: express.RequestHandler | undefined;
+    toolsPublicKey?: string | undefined;
     /** The VAPID keys of Web Push (#308); without them the reminder endpoints answer "not set up". */
-    vapid?: VapidConfig;
+    vapid?: VapidConfig | undefined;
     /** Sends one push (#323 test button); set together with `vapid`. */
-    sendPush?: SendPush;
+    sendPush?: SendPush | undefined;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());

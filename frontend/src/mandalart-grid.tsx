@@ -31,7 +31,7 @@ function Block({
       aria-label={blockName(cells, block)}
       className="grid grid-cols-3 gap-px overflow-hidden rounded-md border bg-border"
     >
-      {cells[block].map((text, position) => (
+      {(cells[block] ?? []).map((text, position) => (
         <li
           key={position}
           aria-label={cellLabel(cells, block, position)}

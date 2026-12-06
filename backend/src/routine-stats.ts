@@ -112,7 +112,7 @@ function previousPeriods(
 ) {
   const periods: Period[] = [periodFor(cadence, today, anchorDate)];
   while (periods.length < count)
-    periods.push(periodFor(cadence, addDays(periods[periods.length - 1].start, -1), anchorDate));
+    periods.push(periodFor(cadence, addDays(periods.at(-1)?.start ?? today, -1), anchorDate));
   return periods;
 }
 

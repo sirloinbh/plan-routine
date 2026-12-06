@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Fake pool that answers by matching the SQL and records every query. The real SQL runs in the DB
 // tests. An empty `routine` stands for a routine that is missing or archived.
@@ -53,12 +54,12 @@ test('the checklist defaults to today and links only to dates in the editable ra
         items: [wake],
       });
       const oldest = await call('/api/checklist?date=2026-10-15');
-      assert.equal(oldest.data.previousDate, null);
-      assert.equal(oldest.data.nextDate, '2026-10-16');
+      assert.equal(oldest.data['previousDate'], null);
+      assert.equal(oldest.data['nextDate'], '2026-10-16');
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'EXISTS')[0].params, [
+  assert.deepEqual(must(issued(queries, 'EXISTS')[0]).params, [
     'daily',
     '2026-10-22',
     '2026-10-22',
@@ -72,11 +73,11 @@ test('the checklist finds checks of longer cadences by their period start', asyn
     pool,
     async (call) => {
       const { data } = await call('/api/checklist?cadence=weekly&date=2026-10-22');
-      assert.deepEqual(data.period, { start: '2026-10-18', end: '2026-10-24' });
+      assert.deepEqual(data['period'], { start: '2026-10-18', end: '2026-10-24' });
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'EXISTS')[0].params, [
+  assert.deepEqual(must(issued(queries, 'EXISTS')[0]).params, [
     'weekly',
     '2026-10-18',
     '2026-10-22',
@@ -98,9 +99,9 @@ test('a four-week period reports the days left and its last 7 days', async () =>
       pool,
       async (call) => {
         const { data } = await call('/api/checklist?cadence=four_week');
-        assert.equal((data.period as { start: string }).start, start, current);
-        assert.equal(data.remainingDays, remainingDays, current);
-        assert.equal(data.endsSoon, endsSoon, current);
+        assert.equal((data['period'] as { start: string }).start, start, current);
+        assert.equal(data['remainingDays'], remainingDays, current);
+        assert.equal(data['endsSoon'], endsSoon, current);
       },
       { today: () => current },
     );
@@ -113,9 +114,9 @@ test('a period already over has no days left and does not end soon', async () =>
     pool,
     async (call) => {
       const { data } = await call('/api/checklist?cadence=weekly&date=2026-11-14');
-      assert.deepEqual(data.period, { start: '2026-11-08', end: '2026-11-14' });
-      assert.equal(data.remainingDays, 0);
-      assert.equal(data.endsSoon, false);
+      assert.deepEqual(data['period'], { start: '2026-11-08', end: '2026-11-14' });
+      assert.equal(data['remainingDays'], 0);
+      assert.equal(data['endsSoon'], false);
     },
     { today: () => '2026-11-15' },
   );
@@ -133,7 +134,7 @@ test('dates outside the editable range are English 400s before any query', async
       ]) {
         const future = await call(request.path, { method: request.method });
         assert.equal(future.status, 400);
-        assert.equal(future.data.error, 'Future dates cannot be checked');
+        assert.equal(future.data['error'], 'Future dates cannot be checked');
       }
       for (const request of [
         { path: '/api/routines/1/checks/2026-10-14', method: 'PUT' },
@@ -142,7 +143,7 @@ test('dates outside the editable range are English 400s before any query', async
       ]) {
         const old = await call(request.path, { method: request.method });
         assert.equal(old.status, 400);
-        assert.equal(old.data.error, 'You can only check today and the 7 days before it');
+        assert.equal(old.data['error'], 'You can only check today and the 7 days before it');
       }
     },
     { today },
@@ -167,7 +168,7 @@ test('today and the date seven days ago can both be checked', async () => {
       },
       { today },
     );
-    assert.deepEqual(issued(queries, 'INSERT INTO routine_checks')[0].params, [
+    assert.deepEqual(must(issued(queries, 'INSERT INTO routine_checks')[0]).params, [
       1,
       date,
       null,
@@ -183,14 +184,14 @@ test('a check records first use and is stored under the start of its period', as
     pool,
     async (call) => {
       const { data } = await call('/api/routines/1/checks/2026-10-22', { method: 'PUT' });
-      assert.deepEqual(data.period, { start: '2026-10-18', end: '2026-11-14' });
+      assert.deepEqual(data['period'], { start: '2026-10-18', end: '2026-11-14' });
     },
     { today },
   );
   // The stored date is read with a SELECT, so nothing is offered or written (#153).
-  assert.deepEqual(issued(queries, 'app_settings')[0].params, ['routine_anchor_date']);
+  assert.deepEqual(must(issued(queries, 'app_settings')[0]).params, ['routine_anchor_date']);
   assert.equal(issued(queries, 'INSERT INTO app_settings').length, 0);
-  assert.deepEqual(issued(queries, 'INSERT INTO routine_checks')[0].params, [
+  assert.deepEqual(must(issued(queries, 'INSERT INTO routine_checks')[0]).params, [
     1,
     '2026-10-18',
     null,
@@ -207,11 +208,14 @@ test('unchecking deletes the check of that period', async () => {
         method: 'DELETE',
       });
       assert.equal(status, 200);
-      assert.equal(data.checked, false);
+      assert.equal(data['checked'], false);
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'DELETE FROM routine_checks')[0].params, [1, '2026-10-22']);
+  assert.deepEqual(must(issued(queries, 'DELETE FROM routine_checks')[0]).params, [
+    1,
+    '2026-10-22',
+  ]);
 });
 
 test('a missing or archived routine is an English 404 and writes no check', async () => {
@@ -221,7 +225,7 @@ test('a missing or archived routine is an English 404 and writes no check', asyn
     async (call) => {
       const { status, data } = await call('/api/routines/9/checks/2026-10-22', { method: 'PUT' });
       assert.equal(status, 404);
-      assert.equal(data.error, 'Routine not found');
+      assert.equal(data['error'], 'Routine not found');
     },
     { today },
   );
@@ -237,13 +241,13 @@ test('bad ids, dates and cadences are English 400s', async () => {
     pool,
     async (call) => {
       const badId = await call('/api/routines/abc/checks/2026-10-22', { method: 'PUT' });
-      assert.equal(badId.data.error, 'Invalid routine ID');
+      assert.equal(badId.data['error'], 'Invalid routine ID');
       const badDate = await call('/api/routines/1/checks/2026-02-30', { method: 'PUT' });
-      assert.equal(badDate.data.error, 'Date must be a real date in YYYY-MM-DD format');
+      assert.equal(badDate.data['error'], 'Date must be a real date in YYYY-MM-DD format');
       const badCadence = await call('/api/checklist?cadence=monthly');
       assert.equal(badCadence.status, 400);
       assert.equal(
-        badCadence.data.error,
+        badCadence.data['error'],
         'Routine cadence must be daily, weekly, four-week, or twelve-week',
       );
     },

@@ -53,17 +53,19 @@ export async function withApi(
   const { server, port } = await listen(createApp(pool, options));
   try {
     await run(async (path, request) => {
+      const headers =
+        request?.body === undefined && request?.raw === undefined
+          ? request?.headers
+          : {
+              'Content-Type': request.contentType ?? 'application/json',
+              ...request.headers,
+            };
+      const body =
+        request?.raw ?? (request?.body === undefined ? undefined : JSON.stringify(request.body));
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-        method: request?.method,
-        headers:
-          request?.body === undefined && request?.raw === undefined
-            ? request?.headers
-            : {
-                'Content-Type': request.contentType ?? 'application/json',
-                ...request.headers,
-              },
-        body:
-          request?.raw ?? (request?.body === undefined ? undefined : JSON.stringify(request.body)),
+        ...(request?.method === undefined ? {} : { method: request.method }),
+        ...(headers === undefined ? {} : { headers }),
+        ...(body === undefined ? {} : { body }),
       });
       const text = await response.text();
       const isJson = (response.headers.get('content-type') ?? '').includes('json');

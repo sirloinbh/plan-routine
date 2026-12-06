@@ -12,6 +12,7 @@ import {
   statsWindowStart,
 } from '../src/routine-stats.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const today = '2026-10-22'; // A Thursday.
 const anchorDate = '2026-05-03'; // A Sunday, so four-week periods include 2026-10-18 ~ 2026-11-14.
@@ -108,8 +109,8 @@ test("today's check counts as soon as it is done", () => {
     routines: [routine({ id: 1, createdOn: today })],
     checks: [{ routineId: 1, periodStart: today }],
   });
-  assert.equal(stats.daily.weeks[0].checked, 1);
-  assert.equal(stats.daily.weeks[0].total, 1);
+  assert.equal(must(stats.daily.weeks[0]).checked, 1);
+  assert.equal(must(stats.daily.weeks[0]).total, 1);
 });
 
 test('months cross year ends and keep their real last day', () => {
@@ -187,7 +188,7 @@ test('each routine lists its own recent history with its rate', () => {
     routines: [routine({ id: 1, createdOn: '2026-10-20' })],
     checks: [{ routineId: 1, periodStart: '2026-10-20' }],
   });
-  const [item] = stats.items;
+  const item = must(stats.items[0]);
   assert.equal(item.periods.length, 14);
   assert.deepEqual(item.periods.slice(0, 4), [
     { start: '2026-10-22', end: '2026-10-22', status: 'open' },
@@ -209,9 +210,9 @@ test('an archived routine stays while its periods count and goes once they are a
     [[1, true]],
   );
   // The archived routine still weighs on weeks before it was archived, and not after.
-  assert.equal(stats.daily.weeks[1].total, 7);
+  assert.equal(must(stats.daily.weeks[1]).total, 7);
   // 10-18 and 10-19 count; the archive day 10-20 and after do not.
-  assert.equal(stats.daily.weeks[0].total, 2);
+  assert.equal(must(stats.daily.weeks[0]).total, 2);
 });
 
 test('a routine with no record yet stays in the list with nothing to count', () => {
@@ -221,8 +222,8 @@ test('a routine with no record yet stays in the list with nothing to count', () 
     routines: [routine({ id: 1, createdOn: today })],
     checks: [],
   });
-  assert.equal(stats.items[0].total, 0);
-  assert.equal(stats.items[0].periods[0].status, 'open');
+  assert.equal(must(stats.items[0]).total, 0);
+  assert.equal(must(must(stats.items[0]).periods[0]).status, 'open');
 });
 
 test('the API loads routines with archived ones and all checks and skips', async () => {
@@ -241,9 +242,9 @@ test('the API loads routines with archived ones and all checks and skips', async
     async (call) => {
       const { status, data } = await call('/api/stats');
       assert.equal(status, 200);
-      assert.equal(data.today, today);
-      const items = data.items as { checked: number; total: number }[];
-      assert.deepEqual([items[0].checked, items[0].total], [1, 2]);
+      assert.equal(data['today'], today);
+      const items = data['items'] as { checked: number; total: number }[];
+      assert.deepEqual([must(items[0]).checked, must(items[0]).total], [1, 2]);
     },
     { today: () => today },
   );
@@ -272,14 +273,14 @@ test('a skipped period is shown as skipped and counts as neither done nor missed
       { routineId: 1, periodStart: '2026-10-19' },
     ],
   });
-  const item = stats.items[0];
+  const item = must(stats.items[0]);
   const statusOn = (date: string) => item.periods.find((period) => period.start === date)?.status;
   assert.equal(statusOn('2026-10-21'), 'done');
   assert.equal(statusOn('2026-10-20'), 'skipped');
   assert.equal(statusOn('2026-10-18'), 'missed');
   // 14 days to today (open): 13 past days, 1 done, 2 skipped, so 10 missed.
   assert.deepEqual({ checked: item.checked, total: item.total }, { checked: 1, total: 11 });
-  const week = stats.daily.weeks[0];
+  const week = must(stats.daily.weeks[0]);
   assert.deepEqual({ checked: week.checked, total: week.total }, { checked: 1, total: 2 });
 });
 
@@ -345,14 +346,14 @@ test('the trend lists 12 weeks and 6 four-week periods, newest first, with skips
   });
   // 10-18 missed, 10-19 done, 10-20 skipped (not counted), 10-21 missed; weekly done; today open.
   assert.deepEqual(
-    [stats.trend.weeks[0].start, stats.trend.weeks[1].start],
+    [stats.trend.weeks[0].start, must(stats.trend.weeks[1]).start],
     ['2026-10-18', '2026-10-11'],
   );
-  const fourWeek = stats.trend.fourWeeks[0];
+  const fourWeek = must(stats.trend.fourWeeks[0]);
   assert.equal(fourWeek.start, '2026-10-18');
   // The 4-week routine is done; the current week's weekly is done; days as above.
   assert.deepEqual([fourWeek.checked, fourWeek.total], [3, 5]);
-  assert.ok(stats.trend.fourWeeks[1].end < fourWeek.start);
+  assert.ok(must(stats.trend.fourWeeks[1]).end < fourWeek.start);
 });
 
 test('a weekday routine does not count its off days, and a check on one still counts (#245)', () => {
@@ -365,7 +366,7 @@ test('a weekday routine does not count its off days, and a check on one still co
     checks: [check(1, '2026-10-19'), check(1, '2026-10-20')],
   });
   const statusOn = (date: string) =>
-    stats.items[0].periods.find((period) => period.start === date)?.status;
+    must(stats.items[0]).periods.find((period) => period.start === date)?.status;
   assert.equal(statusOn('2026-10-19'), 'done');
   assert.equal(statusOn('2026-10-20'), 'done'); // Tuesday, checked anyway
   assert.equal(statusOn('2026-10-21'), 'missed');
@@ -373,7 +374,7 @@ test('a weekday routine does not count its off days, and a check on one still co
   assert.equal(statusOn('2026-10-18'), 'none'); // Sunday
   // Week of 10-18: done 19, 20 (extra), missed 21.
   assert.deepEqual(
-    { checked: stats.daily.weeks[0].checked, total: stats.daily.weeks[0].total },
+    { checked: must(stats.daily.weeks[0]).checked, total: must(stats.daily.weeks[0]).total },
     { checked: 2, total: 3 },
   );
 });
@@ -381,21 +382,26 @@ test('a weekday routine does not count its off days, and a check on one still co
 test('an N-per-week routine is done at N checks in the week and missed otherwise (#245)', () => {
   const read = routine({ id: 2, cadence: 'weekly', category: null, timesPerWeek: 3 });
   const periods = (checks: string[], day: string) =>
-    buildStats({
-      today: day,
-      anchorDate,
-      routines: [read],
-      checks: checks.map((date) => check(2, date)),
-    }).items[0].periods;
+    must(
+      buildStats({
+        today: day,
+        anchorDate,
+        routines: [read],
+        checks: checks.map((date) => check(2, date)),
+      }).items[0],
+    ).periods;
   // The running week (10-18..10-24): open with 2 checks, done with 3.
-  assert.equal(periods(['2026-10-18', '2026-10-19'], today)[0].status, 'open');
-  assert.equal(periods(['2026-10-18', '2026-10-19', '2026-10-21'], today)[0].status, 'done');
+  assert.equal(must(periods(['2026-10-18', '2026-10-19'], today)[0]).status, 'open');
+  assert.equal(must(periods(['2026-10-18', '2026-10-19', '2026-10-21'], today)[0]).status, 'done');
   // The same week once it is over (today 10-28, so it is the second period).
-  assert.equal(periods(['2026-10-18', '2026-10-19'], '2026-10-28')[1].status, 'missed');
-  assert.equal(periods(['2026-10-18', '2026-10-19', '2026-10-24'], '2026-10-28')[1].status, 'done');
+  assert.equal(must(periods(['2026-10-18', '2026-10-19'], '2026-10-28')[1]).status, 'missed');
+  assert.equal(
+    must(periods(['2026-10-18', '2026-10-19', '2026-10-24'], '2026-10-28')[1]).status,
+    'done',
+  );
   // A check in another week does not count.
   assert.equal(
-    periods(['2026-10-11', '2026-10-12', '2026-10-13'], '2026-10-28')[1].status,
+    must(periods(['2026-10-11', '2026-10-12', '2026-10-13'], '2026-10-28')[1]).status,
     'missed',
   );
 });
@@ -415,7 +421,8 @@ test('a routine with a unit totals the amounts of its checks per week and four-w
       { routineId: 8, periodStart: '2026-10-19', amount: 99 },
     ],
   });
-  const [item, other] = stats.items;
+  const item = must(stats.items[0]);
+  const other = must(stats.items[1]);
   assert.deepEqual([item.unit, item.targetAmount], ['pages', 20]);
   assert.deepEqual(
     item.amountTotals?.weeks.slice(0, 2).map((week) => week.total),

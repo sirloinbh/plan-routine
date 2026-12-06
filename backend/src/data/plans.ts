@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 
 import type { PlanHorizon } from '../periods.js';
 import type { Db } from './routines.js';
+import { onlyRow } from './rows.js';
 
 // Queries for plans. Routes validate input and call these; the SQL and the row lock live here.
 
@@ -45,7 +46,7 @@ export async function insertPlan(
      RETURNING ${planColumns}`,
     [input.horizon, input.periodStart, input.title, input.description, input.status],
   );
-  return rows[0];
+  return onlyRow(rows);
 }
 
 // Locks the row so the update that follows sees the same values. Run it in a transaction.
@@ -72,7 +73,7 @@ export async function updatePlan(
      WHERE id = $6 RETURNING ${planColumns}`,
     [values.title, values.description, values.status, values.periodStart, horizon, id],
   );
-  return rows[0];
+  return onlyRow(rows);
 }
 
 export async function deletePlan(db: Db, id: number) {

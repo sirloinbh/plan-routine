@@ -5,6 +5,7 @@ import { Diary } from './diary';
 import { draftKey as storedDraftKey } from './diary-draft';
 import { formatDate } from './lib/format';
 import { findLive, getLive, queryLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 
 type Entry = {
@@ -95,7 +96,7 @@ function diaryApi(seed: Entry[] = []) {
         failNextSave = false;
         return reply(500, { error: 'A server error occurred' });
       }
-      if (!body.body.trim()) {
+      if (!must(body['body']).trim()) {
         const refusal = reply(400, refused('body', 'Enter the diary entry'));
         if (!holdNextSave) return refusal;
         holdNextSave = false;
@@ -103,20 +104,20 @@ function diaryApi(seed: Entry[] = []) {
           heldSave = () => resolve(refusal);
         });
       }
-      if (body.body.length > 5000)
+      if (must(body['body']).length > 5000)
         return reply(400, refused('body', 'The diary entry must be 5000 characters or fewer'));
-      if (body.goodNote.length > 1000)
+      if (must(body['goodNote']).length > 1000)
         return reply(400, refused('goodNote', 'Good points must be 1000 characters or fewer'));
       // An older server answers a 400 without `fields`.
-      if (body.regretNote.length > 1000)
+      if (must(body['regretNote']).length > 1000)
         return reply(400, { error: 'Regrets must be 1000 characters or fewer' });
-      const date = url.split('/')[3];
+      const date = must(url.split('/')[3]);
       const entry = {
         date,
-        body: body.body.trim(),
-        goodNote: body.goodNote.trim() || null,
-        regretNote: body.regretNote.trim() || null,
-        tomorrowNote: body.tomorrowNote.trim() || null,
+        body: must(body['body']).trim(),
+        goodNote: must(body['goodNote']).trim() || null,
+        regretNote: must(body['regretNote']).trim() || null,
+        tomorrowNote: must(body['tomorrowNote']).trim() || null,
         mood: body.mood,
         energy: body.energy,
       };
@@ -280,13 +281,13 @@ describe('showing and saving an entry', () => {
     expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
     press('Save');
     await flush();
-    expect(api.writes[0].body).toMatchObject({ mood: 4, energy: 2 });
+    expect(must(api.writes[0]).body).toMatchObject({ mood: 4, energy: 2 });
     expect(within(mood).getByRole('radio', { name: '4' })).toBeChecked();
     fireEvent.click(within(mood).getByRole('button', { name: /Clear/ }));
     expect(within(mood).getByRole('radio', { name: '4' })).not.toBeChecked();
     press('Save');
     await flush();
-    expect(api.writes[1].body).toMatchObject({ mood: null, energy: 2 });
+    expect(must(api.writes[1]).body).toMatchObject({ mood: null, energy: 2 });
   });
 
   test('discarding puts the saved scores back', async () => {
@@ -642,7 +643,7 @@ describe('the unsaved draft', () => {
 
     press('Save');
     await flush();
-    expect(api.writes.at(-1)?.body.body).toBe('Half-written text');
+    expect(api.writes.at(-1)?.body['body']).toBe('Half-written text');
     expect(localStorage.getItem(draftKey)).toBeNull();
   });
 

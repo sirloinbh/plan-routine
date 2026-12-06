@@ -24,14 +24,17 @@ test(
               method: 'POST',
               body: { name: 'Link routine', cadence: 'weekly' },
             });
-            routineId = (routine.data.routine as { id: number }).id;
+            routineId = (routine.data['routine'] as { id: number }).id;
             const project = await call('/api/project-links', {
               method: 'POST',
               body: { name: 'Link test', url: 'https://books.example' },
             });
             assert.equal(project.status, 201);
-            projectId = (project.data.project as { id: number; url: string }).id;
-            assert.equal((project.data.project as { url: string }).url, 'https://books.example/');
+            projectId = (project.data['project'] as { id: number; url: string }).id;
+            assert.equal(
+              (project.data['project'] as { url: string }).url,
+              'https://books.example/',
+            );
 
             const same = await call('/api/project-links', {
               method: 'POST',
@@ -39,13 +42,13 @@ test(
             });
             assert.equal(same.status, 409);
             assert.equal(
-              same.data.error,
+              same.data['error'],
               'A project with this name already exists (names ignore case)',
             );
 
             const item = async () => {
               const { data } = await call('/api/checklist?cadence=weekly&date=2026-10-22');
-              return (data.items as { id: number; linkName: unknown; linkUrl: unknown }[]).find(
+              return (data['items'] as { id: number; linkName: unknown; linkUrl: unknown }[]).find(
                 (entry) => entry.id === routineId,
               )!;
             };
@@ -55,7 +58,7 @@ test(
             const linked = await call(path, { method: 'PUT', body: { projectLinkId: projectId } });
             assert.equal(linked.status, 200);
             assert.equal(
-              (linked.data.routine as { projectLinkId: number }).projectLinkId,
+              (linked.data['routine'] as { projectLinkId: number }).projectLinkId,
               projectId,
             );
             const shown = await item();
@@ -76,7 +79,7 @@ test(
             await call(`/api/project-links/${projectId}`, { method: 'DELETE' });
             assert.equal((await item()).linkUrl, null);
             const list = await call('/api/routines?cadence=weekly');
-            const kept = (list.data.routines as { id: number; projectLinkId: unknown }[]).find(
+            const kept = (list.data['routines'] as { id: number; projectLinkId: unknown }[]).find(
               (entry) => entry.id === routineId,
             );
             assert.equal(kept?.projectLinkId, null);

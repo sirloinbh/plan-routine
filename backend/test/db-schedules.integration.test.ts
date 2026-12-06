@@ -22,9 +22,9 @@ test(
             const add = async (body: unknown) => {
               const { status, data } = await call('/api/routines', { method: 'POST', body });
               assert.equal(status, 201);
-              const routine = data.routine as { id: number };
+              const routine = data['routine'] as { id: number };
               created.push(routine.id);
-              return data.routine as Record<string, unknown>;
+              return data['routine'] as Record<string, unknown>;
             };
             // Mon and Wed only (2026-10-19 is a Monday).
             const run = await add({
@@ -33,57 +33,71 @@ test(
               category: 'exercise',
               weekdays: [3, 1],
             });
-            assert.deepEqual(run.weekdays, [1, 3]);
+            assert.deepEqual(run['weekdays'], [1, 3]);
             // Records only list a routine from the day it was created on.
             await client.query("UPDATE routines SET created_at = '2026-01-01' WHERE id = $1", [
-              run.id,
+              run['id'],
             ]);
             const read = await add({ name: 'Schedule read', cadence: 'weekly', timesPerWeek: 3 });
-            assert.equal(read.timesPerWeek, 3);
+            assert.equal(read['timesPerWeek'], 3);
 
             const listed = async (date: string, cadence = 'daily') => {
               const { data } = await call(`/api/checklist?cadence=${cadence}&date=${date}`);
-              return data.items as { id: number; checked: boolean; weekChecks: number | null }[];
+              return data['items'] as { id: number; checked: boolean; weekChecks: number | null }[];
             };
-            assert.ok((await listed('2026-10-19')).some((item) => item.id === run.id));
-            assert.ok(!(await listed('2026-10-20')).some((item) => item.id === run.id));
+            assert.ok((await listed('2026-10-19')).some((item) => item.id === run['id']));
+            assert.ok(!(await listed('2026-10-20')).some((item) => item.id === run['id']));
             // A check on an off day still shows that day, so it can be undone.
-            await call(`/api/routines/${run.id}/checks/2026-10-20`, { method: 'PUT' });
-            assert.ok((await listed('2026-10-20')).some((item) => item.id === run.id));
+            await call(`/api/routines/${run['id']}/checks/2026-10-20`, { method: 'PUT' });
+            assert.ok((await listed('2026-10-20')).some((item) => item.id === run['id']));
             const record = await call('/api/records/2026-10-21');
             assert.ok(
-              (record.data.routines as { id: number }[]).some((item) => item.id === run.id),
+              (record.data['routines'] as { id: number }[]).some((item) => item.id === run['id']),
             );
             const off = await call('/api/records/2026-10-22');
-            assert.ok(!(off.data.routines as { id: number }[]).some((item) => item.id === run.id));
+            assert.ok(
+              !(off.data['routines'] as { id: number }[]).some((item) => item.id === run['id']),
+            );
 
             // N per week: one check per day, the week count adds them up.
             for (const date of ['2026-10-19', '2026-10-19', '2026-10-21'])
               assert.equal(
-                (await call(`/api/routines/${read.id}/checks/${date}`, { method: 'PUT' })).status,
+                (await call(`/api/routines/${read['id']}/checks/${date}`, { method: 'PUT' }))
+                  .status,
                 200,
               );
-            const week = (await listed('2026-10-21', 'weekly')).find((item) => item.id === read.id);
+            const week = (await listed('2026-10-21', 'weekly')).find(
+              (item) => item.id === read['id'],
+            );
             assert.deepEqual([week?.checked, week?.weekChecks], [true, 2]);
             const other = (await listed('2026-10-20', 'weekly')).find(
-              (item) => item.id === read.id,
+              (item) => item.id === read['id'],
             );
             assert.deepEqual([other?.checked, other?.weekChecks], [false, 2]);
             // A skip of the week is refused while it holds checks, and checks are refused after a skip.
             assert.equal(
-              (await call(`/api/routines/${read.id}/skips/2026-10-21`, { method: 'PUT', body: {} }))
-                .status,
+              (
+                await call(`/api/routines/${read['id']}/skips/2026-10-21`, {
+                  method: 'PUT',
+                  body: {},
+                })
+              ).status,
               409,
             );
-            await call(`/api/routines/${read.id}/checks/2026-10-19`, { method: 'DELETE' });
-            await call(`/api/routines/${read.id}/checks/2026-10-21`, { method: 'DELETE' });
+            await call(`/api/routines/${read['id']}/checks/2026-10-19`, { method: 'DELETE' });
+            await call(`/api/routines/${read['id']}/checks/2026-10-21`, { method: 'DELETE' });
             assert.equal(
-              (await call(`/api/routines/${read.id}/skips/2026-10-21`, { method: 'PUT', body: {} }))
-                .status,
+              (
+                await call(`/api/routines/${read['id']}/skips/2026-10-21`, {
+                  method: 'PUT',
+                  body: {},
+                })
+              ).status,
               200,
             );
             assert.equal(
-              (await call(`/api/routines/${read.id}/checks/2026-10-20`, { method: 'PUT' })).status,
+              (await call(`/api/routines/${read['id']}/checks/2026-10-20`, { method: 'PUT' }))
+                .status,
               409,
             );
           },

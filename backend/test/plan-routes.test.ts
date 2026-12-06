@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 type Row = {
   id: number;
@@ -89,9 +90,9 @@ test('each horizon lists its current period', async () => {
       for (const [horizon, [start, end, ids]] of Object.entries(expected)) {
         const { status, data } = await call(`/api/plans?horizon=${horizon}`);
         assert.equal(status, 200, horizon);
-        assert.deepEqual(data.period, { start, end }, horizon);
+        assert.deepEqual(data['period'], { start, end }, horizon);
         assert.deepEqual(
-          (data.plans as Row[]).map((row) => row.id),
+          (data['plans'] as Row[]).map((row) => row.id),
           ids,
           horizon,
         );
@@ -108,11 +109,11 @@ test('a date in the query names the period that holds it', async () => {
     async (call) => {
       const { status, data } = await call('/api/plans?horizon=week&periodStart=2026-10-14');
       assert.equal(status, 200);
-      assert.deepEqual(data.period, { start: '2026-10-11', end: '2026-10-17' });
+      assert.deepEqual(data['period'], { start: '2026-10-11', end: '2026-10-17' });
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'FROM plans')[0].params, ['week', '2026-10-11']);
+  assert.deepEqual(must(issued(queries, 'FROM plans')[0]).params, ['week', '2026-10-11']);
 });
 
 test('a new plan goes to the period of its horizon with trimmed text and a status', async () => {
@@ -130,7 +131,7 @@ test('a new plan goes to the period of its horizon with trimmed text and a statu
         },
       });
       assert.equal(status, 201);
-      const created = data.plan as Row & { periodEnd: string };
+      const created = data['plan'] as Row & { periodEnd: string };
       assert.equal(created.periodStart, '2031-01-01');
       assert.equal(created.periodEnd, '2040-12-31');
       assert.equal(created.title, 'Retire');
@@ -139,7 +140,7 @@ test('a new plan goes to the period of its horizon with trimmed text and a statu
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'INSERT INTO plans')[0].params, [
+  assert.deepEqual(must(issued(queries, 'INSERT INTO plans')[0]).params, [
     'decade',
     '2031-01-01',
     'Retire',
@@ -163,7 +164,7 @@ test('without a period start a new plan goes to the current period', async () =>
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'INSERT INTO plans')[0].params.slice(0, 2), [
+  assert.deepEqual(must(issued(queries, 'INSERT INTO plans')[0]).params.slice(0, 2), [
     'twelve_week',
     '2026-10-18',
   ]);
@@ -233,11 +234,11 @@ test('a change needs a field, keeps the rest and moves the period by date', asyn
         body: { status: 'done', periodStart: '2027-12-01' },
       });
       assert.equal(status, 200);
-      assert.equal((data.plan as Row).status, 'done');
+      assert.equal((data['plan'] as Row).status, 'done');
     },
     { today },
   );
-  const update = issued(queries, 'UPDATE plans')[0].params;
+  const update = must(issued(queries, 'UPDATE plans')[0]).params;
   // title and description stay; 2027-12-01 falls into the year period starting 2027-10-17.
   assert.deepEqual(update, ['Old title', null, 'done', '2027-10-17', 'year', 4]);
   assert.equal(issued(queries, 'INSERT INTO audit_log').length, 1);
@@ -264,7 +265,7 @@ test('deleting a plan removes it and writes an audit row', async () => {
     async (call) => {
       const { status, data } = await call('/api/plans/6', { method: 'DELETE' });
       assert.equal(status, 200);
-      assert.equal(data.id, 6);
+      assert.equal(data['id'], 6);
     },
     { today },
   );

@@ -150,8 +150,8 @@ function AmountTotals({
     <details className="text-caption text-muted-foreground">
       <summary className="cursor-pointer wrap-anywhere pointer-coarse:py-3">
         {name} amounts ({unit}
-        {target ? `, target ${target}` : ''}) — this week {totals.weeks[0].total}, these 4 weeks{' '}
-        {totals.fourWeeks[0].total}
+        {target ? `, target ${target}` : ''}) — this week {totals.weeks[0]?.total}, these 4 weeks{' '}
+        {totals.fourWeeks[0]?.total}
       </summary>
       {list('weekly', totals.weeks)}
       {list('four-week', totals.fourWeeks)}

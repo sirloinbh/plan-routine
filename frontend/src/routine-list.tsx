@@ -154,9 +154,9 @@ export function RoutineItems({
                     onClick={() =>
                       void list.archive(
                         routine,
-                        [routines[index + 1], routines[index - 1]]
-                          .filter(Boolean)
-                          .map((neighbour) => neighbour.id),
+                        [routines[index + 1], routines[index - 1]].flatMap((neighbour) =>
+                          neighbour ? [neighbour.id] : [],
+                        ),
                         draftKey,
                       )
                     }

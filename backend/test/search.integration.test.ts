@@ -37,18 +37,20 @@ test(
       );
       try {
         await withApi(pool, async (call) => {
-          const found = (await call(`/api/search?q=${tag.toUpperCase()}`)).data.results as Result[];
+          const found = (await call(`/api/search?q=${tag.toUpperCase()}`)).data[
+            'results'
+          ] as Result[];
           assert.deepEqual(found.map((r) => r.href).sort(), [
             `/mandalarts/${mandalart.rows[0]?.id}`,
             '/routines',
           ]);
           assert.equal(found.find((r) => r.href === '/routines')?.snippet, 'Routine · daily');
-          const both = (await call(`/api/search?q=${tag}%20reading`)).data.results as Result[];
+          const both = (await call(`/api/search?q=${tag}%20reading`)).data['results'] as Result[];
           assert.deepEqual(
             both.map((r) => r.title),
             [`${tag} reading`],
           );
-          assert.deepEqual((await call('/api/search?q=%25')).data.results, []);
+          assert.deepEqual((await call('/api/search?q=%25')).data['results'], []);
         });
       } finally {
         await client.query('DELETE FROM routines WHERE id = $1', [routine.rows[0]?.id]);

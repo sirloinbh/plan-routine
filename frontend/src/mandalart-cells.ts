@@ -23,19 +23,24 @@ export const cellCount = 81;
 // Sub-goals are numbered 1-8 around the main goal: position 0-3 are 1-4 and position 5-8 are 5-8.
 export const subGoalNumber = (position: number) => (position < centre ? position + 1 : position);
 
+/** One cell's text; a block or position outside the 9 x 9 grid reads as empty. */
+export const cellAt = (cells: string[][], block: number, position: number) =>
+  cells[block]?.[position] ?? '';
+
 /** The name a screen reader hears for one cell: what it is, and its text or "empty". */
 export function cellLabel(cells: string[][], block: number, position: number) {
-  const text = cells[block][position] || 'empty';
+  const text = cellAt(cells, block, position) || 'empty';
   if (block === centre && position === centre) return `Main goal: ${text}`;
   if (block === centre) return `Sub-goal ${subGoalNumber(position)}: ${text}`;
   if (position === centre) return `Sub-goal ${subGoalNumber(block)} (centre of its block): ${text}`;
   return `Action ${subGoalNumber(position)} of sub-goal ${subGoalNumber(block)}: ${text}`;
 }
 
-export const blockName = (cells: string[][], block: number) =>
-  block === centre
-    ? 'Main goal and sub-goals'
-    : `Sub-goal ${subGoalNumber(block)}${cells[centre][block] ? `: ${cells[centre][block]}` : ''}`;
+export const blockName = (cells: string[][], block: number) => {
+  if (block === centre) return 'Main goal and sub-goals';
+  const subGoal = cellAt(cells, centre, block);
+  return `Sub-goal ${subGoalNumber(block)}${subGoal ? `: ${subGoal}` : ''}`;
+};
 
 export const emptyGrid = () => Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => ''));
 
@@ -44,11 +49,11 @@ export const mirrorGrid = (cells: string[][]) =>
   cells.map((cellsOfBlock, b) =>
     b === centre
       ? [...cellsOfBlock]
-      : cellsOfBlock.map((text, p) => (p === centre ? cells[centre][b] : text)),
+      : cellsOfBlock.map((text, p) => (p === centre ? cellAt(cells, centre, b) : text)),
   );
 
 /** True when both grids hold the same text; surrounding spaces do not count, because the server trims. */
 export const sameCells = (a: string[][], b: string[][]) =>
   a.every((cellsOfBlock, block) =>
-    cellsOfBlock.every((text, position) => text.trim() === b[block][position].trim()),
+    cellsOfBlock.every((text, position) => text.trim() === cellAt(b, block, position).trim()),
   );

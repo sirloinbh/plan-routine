@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { mirrorGrid } from '../src/mandalart-routes.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 type Query = { sql: string; params: unknown[] };
 
@@ -34,26 +35,26 @@ const emptyGrid = () => Array.from({ length: 9 }, () => Array.from({ length: 9 }
 
 test('the centre of each outer block is copied from its sub-goal', () => {
   const grid = emptyGrid();
-  grid[4][4] = 'Main';
-  grid[4][0] = 'Health';
-  grid[4][8] = 'Money';
-  grid[0][4] = 'stale';
-  grid[8][4] = '';
-  grid[0][1] = 'Run';
+  must(grid[4])[4] = 'Main';
+  must(grid[4])[0] = 'Health';
+  must(grid[4])[8] = 'Money';
+  must(grid[0])[4] = 'stale';
+  must(grid[8])[4] = '';
+  must(grid[0])[1] = 'Run';
   const mirrored = mirrorGrid(grid);
-  assert.equal(mirrored[0][4], 'Health');
-  assert.equal(mirrored[8][4], 'Money');
-  assert.equal(mirrored[0][1], 'Run');
-  assert.equal(mirrored[4][4], 'Main');
-  assert.equal(grid[0][4], 'stale');
+  assert.equal(must(mirrored[0])[4], 'Health');
+  assert.equal(must(mirrored[8])[4], 'Money');
+  assert.equal(must(mirrored[0])[1], 'Run');
+  assert.equal(must(mirrored[4])[4], 'Main');
+  assert.equal(must(grid[0])[4], 'stale');
 });
 
 test('saving cells mirrors the sub-goals and writes all 81 cells in one transaction', async () => {
   const { pool, queries } = fakePool();
   const grid = emptyGrid();
-  grid[4][4] = ' Main ';
-  grid[4][2] = 'Sub';
-  grid[2][4] = 'ignored';
+  must(grid[4])[4] = ' Main ';
+  must(grid[4])[2] = 'Sub';
+  must(grid[2])[4] = 'ignored';
   await withApi(pool, async (call) => {
     const { status } = await call('/api/mandalarts/7/cells', {
       method: 'PUT',
@@ -66,16 +67,16 @@ test('saving cells mirrors the sub-goals and writes all 81 cells in one transact
   const stored = blocks.map((b, i) => `${b}.${positions[i]}=${texts[i]}`).sort();
   assert.equal(stored.length, 81);
   for (const cell of ['2.4=Sub', '4.2=Sub', '4.4=Main']) assert.ok(stored.includes(cell), cell);
-  assert.equal(queries[0].sql, 'BEGIN');
+  assert.equal(must(queries[0]).sql, 'BEGIN');
   assert.equal(queries.at(-1)?.sql, 'COMMIT');
 });
 
 test('invalid requests are English 400s before any query', async () => {
   const { pool, queries } = fakePool();
   const tooLong = emptyGrid();
-  tooLong[0][0] = 'a'.repeat(101);
+  must(tooLong[0])[0] = 'a'.repeat(101);
   const shortBlock = emptyGrid();
-  shortBlock[3] = shortBlock[3].slice(0, 8);
+  shortBlock[3] = must(shortBlock[3]).slice(0, 8);
   await withApi(pool, async (call) => {
     for (const [path, method, body, message] of [
       ['/api/mandalarts', 'POST', undefined, 'Enter a title'],
@@ -106,7 +107,7 @@ test('invalid requests are English 400s before any query', async () => {
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.equal(data.error, message, `${method} ${path}`);
+      assert.equal(data['error'], message, `${method} ${path}`);
     }
   });
   assert.equal(queries.length, 0);
@@ -126,7 +127,7 @@ test('an unknown Mandalart is a 404', async () => {
       body: { cells: emptyGrid() },
     });
     assert.equal(put.status, 404);
-    assert.equal(put.data.error, 'Mandalart not found');
+    assert.equal(put.data['error'], 'Mandalart not found');
   });
 });
 
@@ -138,7 +139,7 @@ test('a created Mandalart comes back with an empty 9x9 grid', async () => {
       body: { title: ' Plan ' },
     });
     assert.equal(status, 201);
-    const mandalart = data.mandalart as { title: string; cells: string[][] };
+    const mandalart = data['mandalart'] as { title: string; cells: string[][] };
     assert.equal(mandalart.title, 'Plan');
     assert.equal(mandalart.cells.length, 9);
     assert.ok(
@@ -157,9 +158,9 @@ test('reading a Mandalart returns all 81 cells with the centres mirrored', async
   });
   await withApi(pool, async (call) => {
     const { data } = await call('/api/mandalarts/7');
-    const cells = (data.mandalart as { cells: string[][] }).cells;
+    const cells = (data['mandalart'] as { cells: string[][] }).cells;
     assert.equal(cells.flat().length, 81);
-    assert.equal(cells[6][4], 'Sub');
-    assert.equal(cells[4][4], 'Main');
+    assert.equal(must(cells[6])[4], 'Sub');
+    assert.equal(must(cells[4])[4], 'Main');
   });
 });

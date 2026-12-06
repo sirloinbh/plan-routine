@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Rows of every table are counted as the export sees them, so this holds for a table added later too.
 test(
@@ -17,7 +18,7 @@ test(
         );
         await client.query(
           `INSERT INTO routine_checks (routine_id, period_start) VALUES ($1, '2001-02-03')`,
-          [rows[0].id],
+          [must(rows[0]).id],
         );
         await client.query(
           `INSERT INTO diary_entries (entry_date, body, mood) VALUES ('2001-02-03', 'Export diary', 3)`,
@@ -27,7 +28,7 @@ test(
         await withApi(pool, async (call) => {
           const { status, data } = await call('/api/export');
           assert.equal(status, 200);
-          const tables = data.tables as Record<string, Record<string, unknown>[]>;
+          const tables = data['tables'] as Record<string, Record<string, unknown>[]>;
           const names = await client.query<{ name: string }>(
             `SELECT table_name AS name FROM information_schema.tables
              WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'`,
@@ -40,11 +41,13 @@ test(
             const count = await client.query<{ n: number }>(
               `SELECT count(*)::int AS n FROM "${name}"`,
             );
-            assert.equal(tables[name].length, count.rows[0].n, name);
+            assert.equal(must(tables[name]).length, must(count.rows[0]).n, name);
           }
-          assert.ok(tables.routines.some((row) => row.name === 'Export test'));
+          assert.ok(must(tables['routines']).some((row) => row['name'] === 'Export test'));
           assert.ok(
-            tables.diary_entries.some((row) => row.body === 'Export diary' && row.mood === 3),
+            must(tables['diary_entries']).some(
+              (row) => row['body'] === 'Export diary' && row['mood'] === 3,
+            ),
           );
         });
       } finally {
@@ -64,7 +67,7 @@ test(
       const { rows } = await client.query<{ id: number }>(
         `INSERT INTO routines (name, cadence, category, unit) VALUES ('Export csv test', 'daily', 'study', 'pages') RETURNING id`,
       );
-      const id = rows[0].id;
+      const id = must(rows[0]).id;
       try {
         await client.query(
           `INSERT INTO routine_checks (routine_id, period_start, amount) VALUES ($1, '2001-02-03', 12.5)`,
@@ -85,7 +88,10 @@ test(
           );
           const mine = lines.filter((line) => line.includes('Export csv test'));
           assert.equal(mine.length, 2);
-          assert.match(mine[0], /^2001-02-03,Export csv test,daily,study,[^,]+,done,12\.5,pages,$/);
+          assert.match(
+            must(mine[0]),
+            /^2001-02-03,Export csv test,daily,study,[^,]+,done,12\.5,pages,$/,
+          );
           assert.equal(mine[1], '2001-02-04,Export csv test,daily,study,,skipped,,pages,Sick');
         });
       } finally {
@@ -108,7 +114,7 @@ test(
       );
       await client.query(
         `INSERT INTO routine_checks (routine_id, period_start) VALUES ($1, '2001-02-03')`,
-        [rows[0].id],
+        [must(rows[0]).id],
       );
       await client.query(
         `INSERT INTO diary_entries (entry_date, body, mood) VALUES ('2001-02-03', 'Round trip diary', 4)`,
@@ -116,7 +122,7 @@ test(
       await withApi(pool, async (call) => {
         const before = await call('/api/export');
         assert.equal(before.status, 200);
-        const tables = before.data.tables as Record<string, unknown[]>;
+        const tables = before.data['tables'] as Record<string, unknown[]>;
 
         // A bad file is refused and leaves the data alone.
         const bad = await call('/api/export/import', {
@@ -124,7 +130,7 @@ test(
           body: { version: 1, tables: { routines: [{ nope: 1 }] } },
         });
         assert.equal(bad.status, 400);
-        assert.deepEqual((await call('/api/export')).data.tables, tables);
+        assert.deepEqual((await call('/api/export')).data['tables'], tables);
         const wrongVersion = await call('/api/export/import', {
           method: 'POST',
           body: { version: 2, tables: {} },
@@ -136,13 +142,13 @@ test(
         await client.query(`UPDATE routines SET name = 'Changed'`);
         const restored = await call('/api/export/import', { method: 'POST', body: before.data });
         assert.equal(restored.status, 200);
-        assert.deepEqual((await call('/api/export')).data.tables, tables);
+        assert.deepEqual((await call('/api/export')).data['tables'], tables);
 
         // The id sequence moved past the restored rows, so a new routine does not collide.
         const next = await client.query<{ id: number }>(
           `INSERT INTO routines (name, cadence, category) VALUES ('After restore', 'daily', 'care') RETURNING id`,
         );
-        assert.ok(next.rows[0].id > rows[0].id);
+        assert.ok(must(next.rows[0]).id > must(rows[0]).id);
       });
       await client.query(`TRUNCATE routines, diary_entries RESTART IDENTITY CASCADE`);
     }),

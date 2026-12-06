@@ -116,7 +116,7 @@ export function ProjectLinks() {
     setConfirming(null);
     requestFocus([
       ...(ok ? [] : [keys.remove(project.id)]),
-      ...[list[index + 1], list[index - 1]].filter(Boolean).map((next) => keys.remove(next.id)),
+      ...[list[index + 1], list[index - 1]].flatMap((next) => (next ? [keys.remove(next.id)] : [])),
       keys.name,
     ]);
   };

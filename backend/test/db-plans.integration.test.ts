@@ -59,7 +59,7 @@ test(
             const add = async (body: Record<string, unknown>) => {
               const { status, data } = await call('/api/plans', { method: 'POST', body });
               assert.equal(status, 201);
-              const row = data.plan as Plan;
+              const row = data['plan'] as Plan;
               created.push(row.id);
               return row;
             };
@@ -106,7 +106,7 @@ test(
               body: { periodStart: '2026-10-28', status: 'done' },
             });
             assert.equal(moved.status, 200);
-            assert.equal((moved.data.plan as Plan).periodStart, '2026-10-25');
+            assert.equal((moved.data['plan'] as Plan).periodStart, '2026-10-25');
             assert.equal(has(await list('week', '2026-10-25'), week.id), true);
 
             assert.equal((await call(`/api/plans/${year.id}`, { method: 'DELETE' })).status, 200);

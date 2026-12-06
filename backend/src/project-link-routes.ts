@@ -14,7 +14,7 @@ const urlMessage = 'The URL must be https:// or a private access address';
 function isPrivateIpv4(host: string) {
   // Number() alone would also read names like 10.0.0.1e1, which are not addresses at all.
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
-  const [a, b] = host.split('.').map(Number);
+  const [a = Number.NaN, b = Number.NaN] = host.split('.').map(Number);
   return (
     a === 127 ||
     a === 10 ||

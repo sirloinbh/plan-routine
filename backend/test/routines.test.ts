@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { routineAnchorDate, routineInput } from '../src/routines.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Fake pool that answers the anchor query with a stored first-use date and records the call.
 function anchorPool(stored: string) {
@@ -25,9 +26,9 @@ test('periods use the stored first-use date and default to the service date', as
     async (call) => {
       const { status, data } = await call('/api/periods');
       assert.equal(status, 200);
-      assert.equal(data.date, '2026-11-20');
-      assert.equal(data.anchorDate, '2026-10-22');
-      assert.deepEqual(data.periods, {
+      assert.equal(data['date'], '2026-11-20');
+      assert.equal(data['anchorDate'], '2026-10-22');
+      assert.deepEqual(data['periods'], {
         daily: { start: '2026-11-20', end: '2026-11-20' },
         weekly: { start: '2026-11-15', end: '2026-11-21' },
         four_week: { start: '2026-11-15', end: '2026-12-12' },
@@ -46,7 +47,7 @@ test('periods for a requested date', async () => {
     async (call) => {
       const { status, data } = await call('/api/periods?date=2026-10-24');
       assert.equal(status, 200);
-      assert.deepEqual((data.periods as Record<string, unknown>).weekly, {
+      assert.deepEqual((data['periods'] as Record<string, unknown>)['weekly'], {
         start: '2026-10-18',
         end: '2026-10-24',
       });
@@ -59,7 +60,7 @@ test('an invalid date is rejected with an English 400', async () => {
   await withApi(anchorPool('2026-10-22').pool, async (call) => {
     const { status, data } = await call('/api/periods?date=2026-02-30');
     assert.equal(status, 400);
-    assert.equal(data.error, 'Date must be a real date in YYYY-MM-DD format');
+    assert.equal(data['error'], 'Date must be a real date in YYYY-MM-DD format');
   });
 });
 
@@ -108,13 +109,13 @@ test('a repeated date query parameter is rejected with an English 400', async ()
   await withApi(anchorPool('2026-10-22').pool, async (call) => {
     const { status, data } = await call('/api/periods?date=2026-10-22&date=2026-10-23');
     assert.equal(status, 400);
-    assert.equal(data.error, 'Invalid date format');
+    assert.equal(data['error'], 'Invalid date format');
   });
 });
 
 test('a missing routine name and a name of the wrong type have different messages', () => {
   const message = (name: unknown) =>
-    routineInput.safeParse({ name, cadence: 'weekly' }).error?.issues[0].message;
+    must(routineInput.safeParse({ name, cadence: 'weekly' }).error?.issues[0]).message;
   assert.equal(message(undefined), 'Enter a routine name');
   assert.equal(message(1), 'The routine name must be text');
 });
@@ -152,7 +153,7 @@ test('routineAnchorDate stores today only when no row exists', async () => {
   } as unknown as Pool;
   assert.equal(await routineAnchorDate(db, '2026-11-20'), '2026-11-20');
   assert.equal(sqls.length, 2);
-  assert.match(sqls[1], /^INSERT INTO app_settings/);
+  assert.match(must(sqls[1]), /^INSERT INTO app_settings/);
 });
 
 test('routineAnchorDate rejects a stored value that is not a date', async () => {

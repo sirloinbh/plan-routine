@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const saved = {
   date: '2026-10-22',
@@ -67,13 +68,13 @@ test('a day with no entry answers null, and old days can be opened without a lim
     async (call) => {
       const { status, data } = await call('/api/diary?date=2020-03-01');
       assert.equal(status, 200);
-      assert.equal(data.entry, null);
-      assert.equal(data.previousDate, '2020-02-29');
-      assert.equal(data.nextDate, '2020-03-02');
+      assert.equal(data['entry'], null);
+      assert.equal(data['previousDate'], '2020-02-29');
+      assert.equal(data['nextDate'], '2020-03-02');
     },
     { today },
   );
-  assert.deepEqual(queries[0].params, ['2020-03-01']);
+  assert.deepEqual(must(queries[0]).params, ['2020-03-01']);
 });
 
 test('saving trims the text, treats blank notes as none and upserts by date', async () => {
@@ -86,12 +87,12 @@ test('saving trims the text, treats blank notes as none and upserts by date', as
         put({ body: ' Had a good day ', goodNote: ' Woke up early ', regretNote: '   ' }),
       );
       assert.equal(status, 200);
-      assert.deepEqual(data.entry, saved);
+      assert.deepEqual(data['entry'], saved);
     },
     { today },
   );
-  assert.match(queries[0].sql, /ON CONFLICT \(entry_date\) DO UPDATE/);
-  assert.deepEqual(queries[0].params, [
+  assert.match(must(queries[0]).sql, /ON CONFLICT \(entry_date\) DO UPDATE/);
+  assert.deepEqual(must(queries[0]).params, [
     '2026-10-22',
     'Had a good day',
     'Woke up early',
@@ -130,7 +131,7 @@ test('an empty or too long entry is an English 400 before any query', async () =
       ] as const) {
         const { status, data } = await call('/api/diary/2026-10-22', put(body));
         assert.equal(status, 400);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
     },
     { today },
@@ -165,7 +166,7 @@ test('future, too old and impossible dates are English 400s before any query', a
       ]) {
         const { status, data } = await request;
         assert.equal(status, 400);
-        assert.equal(data.error, 'A diary entry cannot be written for a future date');
+        assert.equal(data['error'], 'A diary entry cannot be written for a future date');
       }
       for (const request of [
         call('/api/diary/0000-01-01', put({ body: 'Body' })),
@@ -173,11 +174,11 @@ test('future, too old and impossible dates are English 400s before any query', a
       ]) {
         const { status, data } = await request;
         assert.equal(status, 400);
-        assert.equal(data.error, 'Diary entries can only be written from 2000-01-01 on');
+        assert.equal(data['error'], 'Diary entries can only be written from 2000-01-01 on');
       }
       const impossible = await call('/api/diary/2026-02-30', put({ body: 'Body' }));
       assert.equal(impossible.status, 400);
-      assert.equal(impossible.data.error, 'Date must be a real date in YYYY-MM-DD format');
+      assert.equal(impossible.data['error'], 'Date must be a real date in YYYY-MM-DD format');
     },
     { today },
   );
@@ -190,8 +191,8 @@ test('the earliest date has no previous date', async () => {
     pool,
     async (call) => {
       const { data } = await call('/api/diary?date=2000-01-01');
-      assert.equal(data.previousDate, null);
-      assert.equal(data.nextDate, '2000-01-02');
+      assert.equal(data['previousDate'], null);
+      assert.equal(data['nextDate'], '2000-01-02');
     },
     { today },
   );
@@ -210,7 +211,7 @@ test('notes left out or blank are saved as no note', async () => {
     },
     { today },
   );
-  assert.deepEqual(queries[0].params, ['2026-10-22', 'Body', null, null, null, null, null]);
+  assert.deepEqual(must(queries[0]).params, ['2026-10-22', 'Body', null, null, null, null, null]);
 });
 
 test('diary text that is not text answers with one message, even if it has a length', async () => {
@@ -220,13 +221,13 @@ test('diary text that is not text answers with one message, even if it has a len
     async (call) => {
       const empty = await call('/api/diary/2026-10-22', put({ body: [] }));
       assert.equal(empty.status, 400);
-      assert.equal(empty.data.error, 'The diary entry must be text');
+      assert.equal(empty.data['error'], 'The diary entry must be text');
       const note = await call(
         '/api/diary/2026-10-22',
         put({ body: 'Body', goodNote: Array.from({ length: 1001 }, () => 'a') }),
       );
       assert.equal(note.status, 400);
-      assert.equal(note.data.error, 'Good points must be text');
+      assert.equal(note.data['error'], 'Good points must be text');
     },
     { today },
   );
@@ -255,7 +256,7 @@ test('mood and energy scores are saved as given, and left out means none', async
       [null, null],
     ],
   );
-  assert.match(queries[0].sql, /mood = EXCLUDED\.mood/);
+  assert.match(must(queries[0]).sql, /mood = EXCLUDED\.mood/);
 });
 
 test('a routine skipped that day is left out of the progress total', async () => {
@@ -269,8 +270,8 @@ test('a routine skipped that day is left out of the progress total', async () =>
     pool,
     async (call) => {
       const { data } = await call('/api/diary');
-      assert.deepEqual(data.progress, { checked: 1, total: 2 });
-      assert.deepEqual(data.routines, rows);
+      assert.deepEqual(data['progress'], { checked: 1, total: 2 });
+      assert.deepEqual(data['routines'], rows);
     },
     { today },
   );

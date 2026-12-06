@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
 import { dailyCategories, groupByCategory } from './routine-groups';
+import { must } from './test/must.js';
 
 const backendSource = readFileSync(
   join(import.meta.dirname, '../../backend/src/routines.ts'),
@@ -56,5 +57,5 @@ test('ids sort by length then value, without losing precision on large ids', () 
     routine('10', 'wake'),
     routine('9', 'wake'),
   ]);
-  expect(groups[0].routines.map((r) => String(r.id))).toEqual(['9', '10', big, bigger]);
+  expect(must(groups[0]).routines.map((r) => String(r.id))).toEqual(['9', '10', big, bigger]);
 });

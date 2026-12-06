@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { reminderMessage, runReminder, serviceTime } from '../src/reminder.js';
 import { type PushTarget, vapidFromEnv } from '../src/standard/web-push.js';
+import { must } from './must.js';
 
 test('the VAPID keys count only when all three are set', () => {
   assert.equal(vapidFromEnv({}), undefined);
@@ -149,7 +150,7 @@ test('a push goes to every device; gone ones are removed and other failures are 
   };
   const result = await runReminder(pool, send, evening, (line) => logs.push(line));
   assert.deepEqual(result, { status: 'sent', sent: 1, removed: 1, failed: 1 });
-  assert.equal(JSON.parse(payloads[0]).body, 'Read');
+  assert.equal(JSON.parse(must(payloads[0])).body, 'Read');
   const removal = statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'));
   assert.deepEqual(removal?.params, ['https://push.example/gone']);
   assert.deepEqual(logs, ['push send failed: failed for https://push.example/broken']);
