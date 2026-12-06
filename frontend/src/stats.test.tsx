@@ -341,19 +341,17 @@ test('each item shows its current and best streak in its own unit', async () => 
   expect(screen.getByText('Streak 2 weeks · best 2 weeks')).toBeVisible();
 });
 
-test('the trend charts have a text alternative and list every value', async () => {
+test('the trend charts are figures with a table that lists every value', async () => {
   statsApi();
   render(<Stats />);
   await flush();
   const weekly = screen.getByRole('region', { name: 'Weekly trend (12 weeks) trend' });
-  // The newest week is first in the data; the empty week before it is skipped in the summary.
-  expect(within(weekly).getByRole('img')).toHaveAccessibleName(
-    'Weekly trend (12 weeks): from 50% (Oct 18) to 50% (Oct 18)',
-  );
-  const values = within(weekly).getByRole('list', { name: 'Weekly trend (12 weeks) values' });
-  expect(within(values).getAllByRole('listitem')).toHaveLength(2);
-  expect(values).toHaveTextContent('50% (2/4)');
-  expect(values).toHaveTextContent('No records');
+  expect(within(weekly).getByRole('figure', { name: 'Weekly trend (12 weeks)' })).toBeVisible();
+  // The newest week is first in the data; the chart reads oldest first, and an empty week is a gap, not 0%.
+  const table = within(weekly).getByRole('table', { hidden: true });
+  expect(within(table).getAllByRole('row')).toHaveLength(3);
+  expect(table).toHaveTextContent('50% (2/4)');
+  expect(table).toHaveTextContent('—');
   const fourWeek = screen.getByRole('region', { name: '4-week trend (6 periods) trend' });
   expect(fourWeek).toHaveTextContent('60% (3/5)');
 });
@@ -364,8 +362,6 @@ test('a trend with no records says so instead of drawing a line', async () => {
   render(<Stats />);
   await flush();
   const weekly = screen.getByRole('region', { name: 'Weekly trend (12 weeks) trend' });
-  expect(within(weekly).getByRole('img')).toHaveAccessibleName(
-    'Weekly trend (12 weeks): no records yet',
-  );
-  expect(weekly.querySelector('polyline')).toBeNull();
+  expect(weekly).toHaveTextContent('No records yet');
+  expect(within(weekly).queryByRole('figure')).toBeNull();
 });
