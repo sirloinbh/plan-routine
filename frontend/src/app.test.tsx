@@ -178,7 +178,7 @@ test('the diary opens from the main menu and from the daily checklist page', asy
   window.history.replaceState(null, '', '/');
 });
 
-test('the main menu follows the shared order: day log, Week, 12 weeks, other pages, dashboard, Settings (#328)', () => {
+test('the main menu lists the pages in the Do, Plan, Review order (#409)', () => {
   health({ today: '2026-10-26' });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
@@ -188,19 +188,44 @@ test('the main menu follows the shared order: day log, Week, 12 weeks, other pag
       .map((link) => link.textContent),
   ).toEqual([
     'Today',
-    'Weekly routines',
-    '12-week routines',
-    'Plans',
-    'Mandalart',
     'Diary',
     'Daily routines',
+    'Weekly routines',
     '4-week routines',
+    'Plans',
+    '12-week routines',
+    'Mandalart',
     'Records',
     'Weekly review',
     'Completion rates',
     'Level',
     'Settings',
   ]);
+});
+
+test('four tabs stay at the bottom and More opens every page under Do, Plan and Review, two taps away (#409)', async () => {
+  health({ today: '2026-10-26' });
+  render(<App />);
+  const tabs = screen.getByRole('navigation', { name: 'Main tabs' });
+  expect(
+    within(tabs)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Today', 'Weekly routines', '12-week routines', 'Records']);
+  fireEvent.click(within(tabs).getByRole('button', { name: 'More' }));
+  const sheet = await screen.findByRole('navigation', { name: 'All pages' });
+  expect(
+    within(sheet)
+      .getAllByRole('heading')
+      .map((heading) => heading.textContent),
+  ).toEqual(['Do', 'Plan', 'Review']);
+  expect(within(sheet).getAllByRole('link')).toHaveLength(13);
+  fireEvent.click(within(sheet).getByRole('link', { name: 'Mandalart' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Mandalart' })).toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'All pages' })).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole('navigation', { name: 'Main tabs' })).getAllByRole('link')[0],
+  ).not.toHaveAttribute('aria-current');
 });
 
 test('the main menu opens the weekly routine page', async () => {
