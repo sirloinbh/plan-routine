@@ -1,6 +1,7 @@
 import { LineChart } from './components/chart/chart';
 import { Card, CardContent } from './components/ui/card';
 import { formatDate } from './lib/format';
+import { plural, streakUnit } from './stats-units';
 
 export type TrendPoint = { start: string; end: string; checked: number; total: number };
 export type Streak = { current: number; best: number };
@@ -53,14 +54,10 @@ export function TrendCards({ weeks, fourWeeks }: { weeks: TrendPoint[]; fourWeek
 
 // Streaks count periods of the routine's own cadence; the unit makes that plain.
 export function StreakText({ streak, cadence }: { streak: Streak; cadence: string }) {
-  const unit =
-    { daily: 'day', weekly: 'week', four_week: '4-week period', twelve_week: '12-week period' }[
-      cadence
-    ] ?? 'period';
-  const plural = (count: number) => `${count} ${unit}${count === 1 ? '' : 's'}`;
+  const unit = streakUnit(cadence);
   return (
     <span className="text-caption text-muted-foreground">
-      Streak {plural(streak.current)} · best {plural(streak.best)}
+      Streak {plural(streak.current, unit)} · best {plural(streak.best, unit)}
     </span>
   );
 }

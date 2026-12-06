@@ -1,3 +1,5 @@
+import { AmountBullet } from './amount-bullet';
+import { Sparkline } from './components/kpi-card/sparkline';
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Badge } from './components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -9,6 +11,7 @@ import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { groupByCategory } from './routine-groups';
+import { StatsKpis } from './stats-kpis';
 import { type Streak, StreakText, TrendCards, type TrendPoint } from './stats-trend';
 import { useReloadWhenCurrent } from './use-date-change';
 
@@ -125,23 +128,43 @@ const periodRows = (periods: PeriodTally[]) =>
 // Totals of the amounts recorded on a routine's checks. The target is only shown: any check counts as done.
 function AmountTotals({
   name,
+  cadence,
   unit,
   target,
   totals,
 }: {
   name: string;
+  cadence: string;
   unit: string;
   target: number | null;
   totals: { weeks: AmountTotal[]; fourWeeks: AmountTotal[] };
 }) {
+  // #412 The target is per check, and a daily routine has one check a day, so a period's target is the target times its
+  // days. Other cadences have a different number of checks per period, so they show the totals only.
+  const bullet = (period: AmountTotal) => {
+    if (cadence !== 'daily' || !target) return null;
+    const days = Math.round((Date.parse(period.end) - Date.parse(period.start)) / 86_400_000) + 1;
+    const goal = target * days;
+    return (
+      <span className="flex flex-col gap-1">
+        <AmountBullet total={period.total} target={goal} />
+        <span>
+          {period.total} of {goal} {unit} ({Math.round((period.total / goal) * 100)}%)
+        </span>
+      </span>
+    );
+  };
   const list = (label: string, periods: AmountTotal[]) => (
-    <ul className="mt-1 flex flex-col gap-1" aria-label={`${name} ${label} totals`}>
+    <ul className="mt-1 flex flex-col gap-2" aria-label={`${name} ${label} totals`}>
       {periods.map((period) => (
-        <li key={period.start} className="flex justify-between gap-2">
-          <span>{periodName(period)}</span>
-          <span className="tabular-nums">
-            {period.total} {unit}
+        <li key={period.start} className="flex flex-col gap-1">
+          <span className="flex justify-between gap-2">
+            <span>{periodName(period)}</span>
+            <span className="tabular-nums">
+              {period.total} {unit}
+            </span>
           </span>
+          {bullet(period)}
         </li>
       ))}
     </ul>
@@ -161,6 +184,12 @@ function AmountTotals({
 
 function ItemRow({ item }: { item: Item }) {
   const oldestFirst = [...item.periods].reverse();
+  // #412 The last 8 periods that counted, as a line: 1 for done, 0 for missed. Open, skipped and not-applicable
+  // periods are left out, like the rates.
+  const recent = oldestFirst
+    .filter((period) => period.status === 'done' || period.status === 'missed')
+    .slice(-8)
+    .map((period) => (period.status === 'done' ? 1 : 0));
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -182,9 +211,20 @@ function ItemRow({ item }: { item: Item }) {
         </span>
       </div>
       <StreakText streak={item.streak} cadence={item.cadence} />
+      {recent.length > 1 && (
+        <div className="flex items-center gap-2 text-caption text-muted-foreground">
+          <Sparkline
+            values={recent}
+            label={`${item.name}: last ${recent.length} periods, ${recent.filter(Boolean).length} done`}
+            className="w-24"
+          />
+          Last {recent.length} periods: {recent.filter(Boolean).length} done
+        </div>
+      )}
       {item.unit && item.amountTotals && (
         <AmountTotals
           name={item.name}
+          cadence={item.cadence}
           unit={item.unit}
           target={item.targetAmount}
           totals={item.amountTotals}
@@ -265,6 +305,7 @@ export function Stats() {
   return (
     <div className="flex flex-col gap-6">
       {failure}
+      <StatsKpis weeks={data.trend.weeks} items={data.items} />
       <section className="flex flex-col gap-4" aria-labelledby="stats-rates">
         <h2 id="stats-rates" className="text-body font-semibold">
           Completion rates by cycle

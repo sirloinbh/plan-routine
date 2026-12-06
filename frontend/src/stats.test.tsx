@@ -365,3 +365,97 @@ test('a trend with no records says so instead of drawing a line', async () => {
   expect(weekly).toHaveTextContent('No records yet');
   expect(within(weekly).queryByRole('figure')).toBeNull();
 });
+
+test('three key numbers lead the page: this week, the best streak and the active routines (#412)', async () => {
+  statsApi({
+    ...full,
+    trend: {
+      ...full.trend,
+      weeks: [
+        tally('2026-10-18', '2026-10-24', 3, 4),
+        tally('2026-10-11', '2026-10-17', 2, 4),
+        tally('2026-10-04', '2026-10-10', 0, 0),
+      ],
+    },
+    items: [
+      { ...dailyItem, streak: { current: 1, best: 4 } },
+      { ...weeklyItem, archived: false, streak: { current: 2, best: 2 } },
+    ],
+  });
+  render(<Stats />);
+  await flush();
+  const kpis = screen.getByRole('group', { name: 'Key numbers' });
+  const card = (label: string) =>
+    within(kpis).getByText(label).closest('[data-slot="kpi-card"]') as HTMLElement;
+  expect(card('Completion this week')).toHaveTextContent('75%');
+  expect(card('Completion this week')).toHaveTextContent('Up: 25 points vs last week');
+  expect(card('Completion this week')).toHaveTextContent('3/4 done');
+  expect(
+    within(card('Completion this week')).getByRole('img', { name: 'Last 2 weeks' }),
+  ).toBeVisible();
+  expect(card('Best streak')).toHaveTextContent(/4s*days/);
+  expect(card('Best streak')).toHaveTextContent('Wake at 6');
+  expect(card('Routines active')).toHaveTextContent('2');
+  expect(card('Routines active')).toHaveTextContent('1 daily · 1 weekly');
+});
+
+test('with no records the key numbers say so instead of 0% (#412)', async () => {
+  statsApi({
+    ...full,
+    trend: { ...full.trend, weeks: [tally('2026-10-18', '2026-10-24', 0, 0)] },
+    items: [],
+  });
+  render(<Stats />);
+  await flush();
+  const kpis = screen.getByRole('group', { name: 'Key numbers' });
+  expect(within(kpis).getByText('Completion this week').parentElement).toHaveTextContent('–');
+  expect(within(kpis).getByText('No records yet')).toBeVisible();
+  expect(within(kpis).getByText('None yet')).toBeVisible();
+});
+
+test('a routine row has a sparkline of its last periods that counted (#412)', async () => {
+  statsApi({ ...full, items: [dailyItem] });
+  render(<Stats />);
+  await flush();
+  // Open and not-applicable periods are left out: one done and one missed remain.
+  expect(
+    screen.getByRole('img', { name: 'Wake at 6: last 2 periods, 1 done' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Last 2 periods: 1 done')).toBeVisible();
+});
+
+test('a daily routine with a target shows each period against target times its days, in words too (#412)', async () => {
+  statsApi({
+    ...full,
+    items: [
+      {
+        ...dailyItem,
+        unit: 'pages',
+        targetAmount: 20,
+        amountTotals: {
+          weeks: [{ start: '2026-10-18', end: '2026-10-24', total: 35.5 }],
+          fourWeeks: [{ start: '2026-10-18', end: '2026-11-14', total: 35.5 }],
+        },
+      },
+      // A weekly routine's target is not per day, so it has totals only.
+      {
+        ...weeklyItem,
+        archived: false,
+        unit: 'km',
+        targetAmount: 5,
+        amountTotals: {
+          weeks: [{ start: '2026-10-18', end: '2026-10-24', total: 5 }],
+          fourWeeks: [],
+        },
+      },
+    ],
+  });
+  render(<Stats />);
+  await flush();
+  const weekly = screen.getByRole('list', { name: 'Wake at 6 weekly totals' });
+  expect(weekly).toHaveTextContent('35.5 of 140 pages (25%)');
+  expect(screen.getByRole('list', { name: 'Wake at 6 four-week totals' })).toHaveTextContent(
+    '35.5 of 560 pages (6%)',
+  );
+  expect(screen.getByRole('list', { name: 'Clean weekly totals' })).not.toHaveTextContent(' of ');
+});
