@@ -50,7 +50,7 @@ test(
           async (call) => {
             const empty = await call('/api/diary?date=2026-10-22');
             assert.equal(empty.status, 200);
-            assert.equal(empty.data.entry, null);
+            assert.equal(empty.data['entry'], null);
 
             const path = '/api/diary/2026-10-22';
             const first = await call(path, {
@@ -58,7 +58,7 @@ test(
               body: { body: ' First entry ', goodNote: 'Good points', regretNote: '  ' },
             });
             assert.equal(first.status, 200);
-            assert.deepEqual(first.data.entry, {
+            assert.deepEqual(first.data['entry'], {
               date: '2026-10-22',
               body: 'First entry',
               goodNote: 'Good points',
@@ -77,8 +77,8 @@ test(
             const scoredAgain = await call('/api/diary?date=2026-10-22');
             assert.deepEqual(
               [
-                (scoredAgain.data.entry as { mood: number }).mood,
-                (scoredAgain.data.entry as { energy: number }).energy,
+                (scoredAgain.data['entry'] as { mood: number }).mood,
+                (scoredAgain.data['entry'] as { energy: number }).energy,
               ],
               [4, 1],
             );
@@ -86,9 +86,9 @@ test(
             const second = await call(path, { method: 'PUT', body: { body: 'Edited text' } });
             assert.equal(second.status, 200);
             const reread = await call('/api/diary?date=2026-10-22');
-            assert.equal((reread.data.entry as { body: string }).body, 'Edited text');
+            assert.equal((reread.data['entry'] as { body: string }).body, 'Edited text');
             // Saving without a note clears the note it had.
-            assert.equal((reread.data.entry as { goodNote: unknown }).goodNote, null);
+            assert.equal((reread.data['entry'] as { goodNote: unknown }).goodNote, null);
 
             const both = await Promise.all(
               ['Concurrent save 1', 'Concurrent save 2'].map((text) =>
@@ -118,14 +118,14 @@ test(
               body: { body: '😀'.repeat(2500), goodNote: 'a'.repeat(1000) },
             });
             assert.equal(longest.status, 200);
-            assert.equal((longest.data.entry as { body: string }).body.length, 5000);
-            assert.equal((longest.data.entry as { goodNote: string }).goodNote.length, 1000);
+            assert.equal((longest.data['entry'] as { body: string }).body.length, 5000);
+            assert.equal((longest.data['entry'] as { goodNote: string }).goodNote.length, 1000);
             await call('/api/diary/2026-10-21', { method: 'PUT', body: { body: '2026-10-21' } });
             const yesterday = await call('/api/diary?date=2026-10-21');
-            assert.equal((yesterday.data.entry as { body: string }).body, '2026-10-21');
+            assert.equal((yesterday.data['entry'] as { body: string }).body, '2026-10-21');
 
             // The progress counts the routines of that day and that day's checks only.
-            const baseline = (await call('/api/diary?date=2026-10-22')).data.progress as {
+            const baseline = (await call('/api/diary?date=2026-10-22')).data['progress'] as {
               checked: number;
               total: number;
             };
@@ -134,7 +134,7 @@ test(
                 method: 'POST',
                 body: { name, cadence: 'daily', category: 'care' },
               });
-              created.push((data.routine as { id: number }).id);
+              created.push((data['routine'] as { id: number }).id);
             }
             // They have to exist by the day asked about; the injected today is not the real clock.
             await client.query('UPDATE routines SET created_at = $2 WHERE id = ANY($1::bigint[])', [
@@ -149,7 +149,7 @@ test(
               checks.map((response) => response.status),
               [200, 200],
             );
-            assert.deepEqual((await call('/api/diary?date=2026-10-22')).data.progress, {
+            assert.deepEqual((await call('/api/diary?date=2026-10-22')).data['progress'], {
               checked: baseline.checked + 1,
               total: baseline.total + 2,
             });
@@ -158,7 +158,7 @@ test(
               created[1],
               '2026-10-15T00:00:00Z',
             ]);
-            assert.deepEqual((await call('/api/diary?date=2026-10-22')).data.progress, {
+            assert.deepEqual((await call('/api/diary?date=2026-10-22')).data['progress'], {
               checked: baseline.checked + 1,
               total: baseline.total + 1,
             });
@@ -197,7 +197,7 @@ test(
       for (const [mood, energy] of [
         ['0', 'NULL'],
         ['NULL', '6'],
-      ]) {
+      ] satisfies [string, string][]) {
         await client.query('BEGIN');
         try {
           await assert.rejects(insert(mood, energy), { code: '23514' });

@@ -62,7 +62,7 @@ export function mirrorGrid(cells: string[][]): string[][] {
   return cells.map((cellsOfBlock, b) =>
     b === centre
       ? [...cellsOfBlock]
-      : cellsOfBlock.map((text, p) => (p === centre ? cells[centre][b] : text)),
+      : cellsOfBlock.map((text, p) => (p === centre ? (cells[centre]?.[b] ?? text) : text)),
   );
 }
 
@@ -70,7 +70,10 @@ type Row = { block: number; position: number; text: string };
 const emptyGrid = () => Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => ''));
 const gridOf = (rows: Row[]) => {
   const grid = emptyGrid();
-  for (const row of rows) grid[row.block][row.position] = row.text;
+  for (const row of rows) {
+    const block = grid[row.block];
+    if (block) block[row.position] = row.text;
+  }
   return mirrorGrid(grid);
 };
 

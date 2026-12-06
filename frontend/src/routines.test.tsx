@@ -5,6 +5,7 @@ import { WeeklyRoutines } from './period-routines';
 import { groupByCategory } from './routine-groups';
 import { DailyRoutines, type Routine } from './routines';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 import { unexpectedRequest } from './test/unexpected-request';
 
@@ -129,7 +130,7 @@ test('groups routines by category in the backend order and by sort order inside 
     'study',
     'reading',
   ]);
-  expect(groups[1].routines.map((r) => r.name)).toEqual(['Push-ups', 'Stretch']);
+  expect(must(groups[1]).routines.map((r) => r.name)).toEqual(['Push-ups', 'Stretch']);
 });
 
 test('a routine with an unknown category shows in an Other group without an add form', async () => {
@@ -339,7 +340,7 @@ test('moving a routine that has gone moves focus to the add field', async () => 
 });
 
 test('an archive that fails stays on its own row', async () => {
-  routineApi([{ id: 1, name: 'Archive fails', category: 'wake' }, twoRoutines[1]]);
+  routineApi([{ id: 1, name: 'Archive fails', category: 'wake' }, must(twoRoutines[1])]);
   render(<DailyRoutines />);
   await screen.findByText('Archive fails');
   fireEvent.click(button('Archive Archive fails'));
@@ -638,7 +639,7 @@ test('a daily routine can be added on chosen weekdays, which the list then shows
   );
   fireEvent.click(within(exercise).getByRole('button', { name: 'Add' }));
   expect(await screen.findByText("Added the routine 'Run' to Exercise")).toBeInTheDocument();
-  expect(api.writes[0].body).toEqual({
+  expect(must(api.writes[0]).body).toEqual({
     name: 'Run',
     cadence: 'daily',
     category: 'exercise',
@@ -669,7 +670,7 @@ test('a unit and target can be set when adding, and are shown in the list (#246)
   });
   fireEvent.click(within(reading).getByRole('button', { name: 'Add' }));
   expect(await screen.findByText("Added the routine 'Read' to Reading")).toBeInTheDocument();
-  expect(api.writes[0].body).toEqual({
+  expect(must(api.writes[0]).body).toEqual({
     name: 'Read',
     cadence: 'daily',
     category: 'reading',
@@ -723,7 +724,7 @@ test('a unit and target are added later and can then change (#276)', async () =>
   });
   fireEvent.click(within(reading).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(within(reading).getByText('chapters')).toBeInTheDocument());
-  expect(api.writes[1].body).toEqual({ unit: 'chapters', targetAmount: null });
+  expect(must(api.writes[1]).body).toEqual({ unit: 'chapters', targetAmount: null });
 });
 
 test('saving the amount form with nothing set is allowed and cancel closes it (#276)', async () => {
@@ -736,7 +737,7 @@ test('saving the amount form with nothing set is allowed and cancel closes it (#
   fireEvent.click(within(reading).getByRole('button', { name: 'Set the amount of Read' }));
   fireEvent.click(within(reading).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText("Saved the amount of the routine 'Read'")).toBeInTheDocument();
-  expect(api.writes[0].body).toEqual({ unit: null, targetAmount: null });
+  expect(must(api.writes[0]).body).toEqual({ unit: null, targetAmount: null });
 });
 
 test('the weekdays of a daily routine are edited and sent as a whole (#276)', async () => {
@@ -769,7 +770,7 @@ test('the weekdays of a daily routine are edited and sent as a whole (#276)', as
   expect(within(again).getByText('Every day unless you choose days')).toBeInTheDocument();
   fireEvent.click(within(again).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.writes).toHaveLength(2));
-  expect(api.writes[1].body).toEqual({ weekdays: null });
+  expect(must(api.writes[1]).body).toEqual({ weekdays: null });
 });
 
 test('a weekly routine switches between once and several times a week with a notice (#276)', async () => {

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test(
   'records count the routines of that day, in the Seoul calendar, and match the calendar',
@@ -21,8 +22,8 @@ test(
            VALUES ($1, 'daily', 'care', $2, $3, $4) RETURNING id`,
           [name, created.length, createdAt, archivedAt],
         );
-        created.push(rows[0].id);
-        return rows[0].id;
+        created.push(must(rows[0]).id);
+        return must(rows[0]).id;
       };
       const steady = await add('Ongoing routine', null);
       // Archived at 15:30 UTC on 03-14, which is 00:30 on 03-15 in Seoul.
@@ -47,7 +48,7 @@ test(
           async (call) => {
             const names = async (date: string) => {
               const { data } = await call(`/api/records/${date}`);
-              return (data.routines as { id: number; name: string; checked: boolean }[])
+              return (data['routines'] as { id: number; name: string; checked: boolean }[])
                 .filter((routine) => created.includes(routine.id))
                 .map((routine) => [routine.name, routine.checked]);
             };
@@ -83,7 +84,7 @@ test(
             ]);
             const archivedDay = await call('/api/records/2025-03-14');
             assert.equal(
-              (archivedDay.data.routines as { id: number; archived: boolean }[]).find(
+              (archivedDay.data['routines'] as { id: number; archived: boolean }[]).find(
                 (routine) => routine.id === archived,
               )?.archived,
               true,
@@ -92,15 +93,15 @@ test(
             // The calendar agrees with the day's own record, and every day of the month is there.
             const month = await call('/api/records?month=2025-03');
             assert.equal(month.status, 200);
-            const days = month.data.days as {
+            const days = month.data['days'] as {
               date: string;
               checked: number;
               total: number;
               hasDiary: boolean;
             }[];
             assert.equal(days.length, 31);
-            assert.equal(days[0].date, '2025-03-01');
-            assert.equal(days[30].date, '2025-03-31');
+            assert.equal(must(days[0]).date, '2025-03-01');
+            assert.equal(must(days[30]).date, '2025-03-31');
             for (const date of [
               '2025-03-09',
               '2025-03-10',
@@ -112,7 +113,7 @@ test(
               const summary = days.find((day) => day.date === date)!;
               assert.deepEqual(
                 { checked: summary.checked, total: summary.total },
-                data.progress,
+                data['progress'],
                 date,
               );
             }
@@ -121,14 +122,14 @@ test(
               ['2025-03-12'],
             );
             const written = await call('/api/records/2025-03-12');
-            assert.equal((written.data.diary as { body: string }).body, 'Diary of that day');
+            assert.equal((written.data['diary'] as { body: string }).body, 'Diary of that day');
             const empty = await call('/api/records/2025-03-09');
-            assert.equal(empty.data.diary, null);
+            assert.equal(empty.data['diary'], null);
 
             // The diary page counts the same way.
             assert.deepEqual(
-              (await call('/api/diary?date=2025-03-15')).data.progress,
-              (await call('/api/records/2025-03-15')).data.progress,
+              (await call('/api/diary?date=2025-03-15')).data['progress'],
+              (await call('/api/records/2025-03-15')).data['progress'],
             );
           },
           { today: () => '2026-10-22' },

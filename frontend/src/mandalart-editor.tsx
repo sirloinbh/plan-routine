@@ -22,6 +22,7 @@ import { type ApiRequest, useApiMutation } from './lib/query';
 import { errorText } from './lib/use-notice';
 import {
   blockName,
+  cellAt,
   centre,
   type Mandalart,
   mandalartPath,
@@ -177,7 +178,7 @@ export function MandalartEditor({
       </Label>
       <Input
         id={`mandalart-cell-${block}-${position}`}
-        value={cells[block][position]}
+        value={cellAt(cells, block, position)}
         maxLength={maxLength}
         onChange={(event) => setCell(block, position, event.target.value)}
       />

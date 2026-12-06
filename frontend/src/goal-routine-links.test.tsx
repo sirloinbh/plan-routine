@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { GoalRoutineLinks } from './goal-routine-links';
+import { must } from './test/must.js';
 import { render } from './test/render';
 
 // jsdom has none; a checkbox inside a form reads it.
@@ -147,7 +148,7 @@ test('the notice counts the routines the server linked, not the ones ticked', as
   fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Stretch' }));
   fireEvent.click(within(panel()).getByRole('button', { name: 'Save links' }));
   await flush();
-  expect(writes[0].body).toEqual({ routineIds: [1, 2, 5] });
+  expect(must(writes[0]).body).toEqual({ routineIds: [1, 2, 5] });
   expect(onSaved).toHaveBeenCalledWith("Linked 2 routines to the goal 'Read a book'", two);
 });
 
@@ -170,7 +171,7 @@ test('unticking everything clears the links and says so', async () => {
   fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Wake at 6' }));
   fireEvent.click(within(panel()).getByRole('button', { name: 'Save links' }));
   await flush();
-  expect(writes[0].body).toEqual({ routineIds: [] });
+  expect(must(writes[0]).body).toEqual({ routineIds: [] });
   expect(onSaved).toHaveBeenCalledWith("Unlinked all routines from the goal 'Read a book'", []);
 });
 
@@ -211,7 +212,7 @@ test('a list that fails to load reports it and closes the panel', async () => {
 });
 
 test('with no routines to link it says so and focus goes to saving', async () => {
-  api({ list: [routines[2]] });
+  api({ list: [must(routines[2])] });
   show({ routines: [] });
   await openPanel();
   expect(screen.getByText(/There are no daily or weekly routines to link/)).toBeInTheDocument();
@@ -219,13 +220,13 @@ test('with no routines to link it says so and focus goes to saving', async () =>
 });
 
 test('a linked routine archived elsewhere is dropped, so saving is not refused for ever', async () => {
-  const writes = api({ list: [routines[1]] });
+  const writes = api({ list: [must(routines[1])] });
   show();
   await openPanel();
   expect(within(panel()).getAllByRole('checkbox')).toHaveLength(1);
   fireEvent.click(within(panel()).getByRole('button', { name: 'Save links' }));
   await flush();
-  expect(writes[0].body).toEqual({ routineIds: [] });
+  expect(must(writes[0]).body).toEqual({ routineIds: [] });
 });
 
 test('after a refused save the list is fetched again, so the next save can succeed', async () => {

@@ -48,8 +48,8 @@ const isForm = (value: unknown): value is DiaryForm => {
     (['body', 'goodNote', 'regretNote', 'tomorrowNote'] as const).every(
       (field) => typeof form[field] === 'string',
     ) &&
-    isScore(form.mood) &&
-    isScore(form.energy)
+    isScore(form['mood']) &&
+    isScore(form['energy'])
   );
 };
 

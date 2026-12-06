@@ -141,7 +141,7 @@ test('without a session no export is served, with one it is', async () => {
   const auth = createAuthMiddleware({
     authUrl: 'http://shared-auth-api:3110',
     fetch: async (_url, init) => {
-      const cookie = (init?.headers as Record<string, string> | undefined)?.cookie ?? '';
+      const cookie = (init?.['headers'] as Record<string, string> | undefined)?.['cookie'] ?? '';
       const ok = cookie.includes('sirloinbh.session_token=good');
       return {
         ok: true,

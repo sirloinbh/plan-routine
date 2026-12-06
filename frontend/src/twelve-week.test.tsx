@@ -102,13 +102,17 @@ function goalsApi(seed: { current?: Goal[]; last?: Goal[]; older?: Goal[] } = {}
           failNextReview = false;
           return reply(500, { error: 'A server error occurred' });
         }
-        for (const review of body!.reviews as { id: number; achieved: boolean; note: string }[]) {
+        for (const review of body!['reviews'] as {
+          id: number;
+          achieved: boolean;
+          note: string;
+        }[]) {
           const goal = [...last, ...older].find((g) => g.id === review.id)!;
           goal.achieved = review.achieved;
           goal.reviewNote = review.note || null;
           goal.reviewedAt = review.achieved === null && !review.note ? null : 'now';
         }
-        const saved = (body!.reviews as { id: number }[]).map(({ id }) => ({
+        const saved = (body!['reviews'] as { id: number }[]).map(({ id }) => ({
           ...[...last, ...older].find((g) => g.id === id)!,
         }));
         const response = reply(200, { goals: saved });
@@ -123,7 +127,7 @@ function goalsApi(seed: { current?: Goal[]; last?: Goal[]; older?: Goal[] } = {}
         return reply(500, { error: 'A server error occurred' });
       }
       if (url === '/api/goals') {
-        const goal = pending(nextId++, String(body!.title));
+        const goal = pending(nextId++, String(body!['title']));
         current = [...current, goal];
         return reply(201, { goal });
       }
@@ -131,13 +135,13 @@ function goalsApi(seed: { current?: Goal[]; last?: Goal[]; older?: Goal[] } = {}
       const found = current.find((g) => g.id === id);
       if (!found) return reply(404, { error: 'Goal not found' });
       if (url.endsWith('/routines')) {
-        const ids = body!.routineIds as number[];
+        const ids = body!['routineIds'] as number[];
         const linked = ids.map((value) => ({ id: value, name: 'Wake at 6' }));
         (found as Goal & { routines?: unknown }).routines = linked;
         return reply(200, { routines: linked });
       }
       if (method === 'DELETE') current = current.filter((g) => g !== found);
-      else found.title = String(body!.title);
+      else found.title = String(body!['title']);
       return reply(200, { goal: found });
     }),
   );

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { anchorSettingKey } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test(
   'stats count only periods a routine was active in, by the Seoul calendar',
@@ -27,8 +28,8 @@ test(
            VALUES ($1, $2, $3, $4, $5) RETURNING id`,
           [name, cadence, category, createdAt, archivedAt],
         );
-        created.push(rows[0].id);
-        return rows[0].id;
+        created.push(must(rows[0]).id);
+        return must(rows[0]).id;
       };
       try {
         await withApi(
@@ -74,7 +75,8 @@ test(
               total: number;
               periods: { start: string; status: string }[];
             };
-            const item = (id: number) => (data.items as Item[]).find((entry) => entry.id === id)!;
+            const item = (id: number) =>
+              (data['items'] as Item[]).find((entry) => entry.id === id)!;
             const statusOn = (entry: Item, date: string) =>
               entry.periods.find((period) => period.start === date)?.status;
 
@@ -93,43 +95,43 @@ test(
             assert.deepEqual([item(archived).checked, item(archived).total], [1, 2]);
 
             // This week: 01-14 two routines (1 done), 01-15 two (1 done), 01-16 one, not today.
-            const daySummary = (data.daily as { weeks: Tally[] }).weeks[0];
+            const daySummary = must((data['daily'] as { weeks: Tally[] }).weeks[0]);
             assert.deepEqual(
               [
                 daySummary.start,
-                daySummary.checked - before.daily.weeks[0].checked,
-                daySummary.total - before.daily.weeks[0].total,
+                daySummary.checked - must(before.daily.weeks[0]).checked,
+                daySummary.total - must(before.daily.weeks[0]).total,
               ],
               ['2030-01-13', 2, 5],
             );
 
             // The week of 01-06 was done and this running week is not counted yet.
-            const weeks = data.weekly as Tally[];
+            const weeks = data['weekly'] as Tally[];
             assert.deepEqual(
               [
-                weeks[0].start,
-                weeks[0].checked - before.weekly[0].checked,
-                weeks[0].total - before.weekly[0].total,
+                must(weeks[0]).start,
+                must(weeks[0]).checked - must(before.weekly[0]).checked,
+                must(weeks[0]).total - must(before.weekly[0]).total,
               ],
               ['2030-01-13', 0, 0],
             );
             assert.deepEqual(
               [
-                weeks[1].start,
-                weeks[1].checked - before.weekly[1].checked,
-                weeks[1].total - before.weekly[1].total,
+                must(weeks[1]).start,
+                must(weeks[1]).checked - must(before.weekly[1]).checked,
+                must(weeks[1]).total - must(before.weekly[1]).total,
               ],
               ['2030-01-06', 1, 1],
             );
 
             // The four-week period is still running but done, so it counts.
-            const fours = data.fourWeek as Tally[];
+            const fours = data['fourWeek'] as Tally[];
             assert.deepEqual(
               [
-                fours[0].start,
-                fours[0].end,
-                fours[0].checked - before.fourWeek[0].checked,
-                fours[0].total - before.fourWeek[0].total,
+                must(fours[0]).start,
+                must(fours[0]).end,
+                must(fours[0]).checked - must(before.fourWeek[0]).checked,
+                must(fours[0]).total - must(before.fourWeek[0]).total,
               ],
               ['2030-01-06', '2030-02-02', 1, 1],
             );

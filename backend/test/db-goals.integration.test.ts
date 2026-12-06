@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { anchorSettingKey } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const onPlansMigration = new URL(
   '../../database/migrations/016_goals_on_plans.sql',
@@ -94,7 +95,7 @@ test(
                 body: { title },
               });
               assert.equal(status, 201);
-              const { id } = data.goal as { id: number };
+              const { id } = data['goal'] as { id: number };
               created.push(id);
               return id;
             };
@@ -102,8 +103,8 @@ test(
             const first = await add('Read a book');
             const second = await add('Run');
             const before = await page();
-            assert.equal(before.remainingWeeks, 12);
-            const current = before.current as Period;
+            assert.equal(before['remainingWeeks'], 12);
+            const current = before['current'] as Period;
             assert.deepEqual(current.period, { start: '2026-10-18', end: '2027-01-09' });
             assert.deepEqual(
               current.goals.map((goal) => goal.id),
@@ -129,8 +130,8 @@ test(
             // The next period: the goals become past ones, with nothing reviewed yet.
             today = '2027-01-10';
             const later = await page();
-            assert.deepEqual((later.current as Period).goals, []);
-            const past = later.past as Period[];
+            assert.deepEqual((later['current'] as Period).goals, []);
+            const past = later['past'] as Period[];
             const last = past.find((entry) => entry.period.start === '2026-10-18')!;
             assert.deepEqual(
               last.goals.map((goal) => [goal.title, goal.reviewedAt]),
@@ -180,7 +181,7 @@ test(
               },
             });
             assert.equal(saved.status, 200);
-            const reviewedPast = (await page()).past as Period[];
+            const reviewedPast = (await page())['past'] as Period[];
             const reviewed = reviewedPast.find((entry) => entry.period.start === '2026-10-18')!;
             assert.deepEqual(
               reviewed.goals.map((goal) => [goal.achieved, goal.reviewNote, !!goal.reviewedAt]),
@@ -209,7 +210,7 @@ test(
                 'SELECT reviewed_at, updated_at FROM plans WHERE id = $1',
                 [first],
               );
-            const beforeResave = (await stamps()).rows[0];
+            const beforeResave = must((await stamps()).rows[0]);
             const resaved = await call('/api/goals/reviews', {
               method: 'PUT',
               body: { reviews: [{ id: first, achieved: true, note: 'Read 10 books' }] },
@@ -220,7 +221,7 @@ test(
               method: 'PUT',
               body: { reviews: [{ id: first, achieved: true, note: 'Read 11 books' }] },
             });
-            assert.ok((await stamps()).rows[0].reviewed_at > beforeResave.reviewed_at);
+            assert.ok(must((await stamps()).rows[0]).reviewed_at > beforeResave.reviewed_at);
 
             // Clearing both answers takes a goal back to "not reviewed yet".
             const cleared = await call('/api/goals/reviews', {
@@ -232,8 +233,8 @@ test(
               'SELECT reviewed_at, status FROM plans WHERE id = $1',
               [second],
             );
-            assert.equal(row.rows[0].reviewed_at, null);
-            assert.equal(row.rows[0].status, 'planned');
+            assert.equal(must(row.rows[0]).reviewed_at, null);
+            assert.equal(must(row.rows[0]).status, 'planned');
           },
           { today: () => today },
         );
@@ -274,7 +275,7 @@ test(
                 method: 'POST',
                 body: { name, cadence, category },
               });
-              const { id } = data.routine as { id: number };
+              const { id } = data['routine'] as { id: number };
               routines.push(id);
               return id;
             };
@@ -285,14 +286,14 @@ test(
               method: 'POST',
               body: { title: 'Link goal' },
             });
-            const goalId = (created.data.goal as { id: number }).id;
+            const goalId = (created.data['goal'] as { id: number }).id;
             goals.push(goalId);
             const path = `/api/goals/${goalId}/routines`;
             const put = (routineIds: number[]) =>
               call(path, { method: 'PUT', body: { routineIds } });
             const shown = async () => {
               const { data } = await call('/api/goals');
-              const { goals: list } = data.current as {
+              const { goals: list } = data['current'] as {
                 goals: { id: number; routines: { id: number; name: string }[] }[];
               };
               return list.find((goal) => goal.id === goalId)!.routines;
@@ -305,7 +306,7 @@ test(
               { id: daily, name: 'Link daily' },
               { id: weekly, name: 'Link weekly' },
             ];
-            assert.deepEqual(linked.data.routines, both);
+            assert.deepEqual(linked.data['routines'], both);
             assert.deepEqual(await shown(), both);
 
             // A refused list changes nothing.

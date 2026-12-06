@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 
 import { hasPgCode } from '../request-input.js';
 import { HttpError } from '../standard/http.js';
+import { onlyRow } from './rows.js';
 
 // Queries for routines. Routes validate input and call these; the SQL, the row locks and their order live here.
 
@@ -102,8 +103,12 @@ export async function moveRoutine(client: PoolClient, id: number, direction: 'up
     throw new HttpError(404, routineNotFound);
   }
   const swapWith = direction === 'up' ? index - 1 : index + 1;
-  if (swapWith >= 0 && swapWith < ids.length)
-    [ids[index], ids[swapWith]] = [ids[swapWith], ids[index]];
+  const moving = ids[index];
+  const other = ids[swapWith];
+  if (moving !== undefined && other !== undefined) {
+    ids[index] = other;
+    ids[swapWith] = moving;
+  }
   await client.query(
     `UPDATE routines SET sort_order = ordered.position - 1, updated_at = now()
      FROM unnest($1::bigint[]) WITH ORDINALITY AS ordered(id, position)
@@ -245,5 +250,5 @@ export async function routineAnchorDate(db: Db, today: string) {
      RETURNING value`,
     [anchorSettingKey, today],
   );
-  return storedDate(rows[0].value);
+  return storedDate(onlyRow(rows).value);
 }

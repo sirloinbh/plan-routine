@@ -13,9 +13,9 @@ const rate = ({ checked, total }: TrendPoint) =>
 // What a screen reader (and anyone who prefers numbers) gets instead of the picture.
 function summary(title: string, points: TrendPoint[]) {
   const known = points.filter((point) => point.total > 0);
-  if (known.length === 0) return `${title}: no records yet`;
   const first = known[0];
-  const last = known[known.length - 1];
+  const last = known.at(-1);
+  if (!first || !last) return `${title}: no records yet`;
   return `${title}: from ${rate(first)}% (${formatDate(first.start, 'short')}) to ${rate(last)}% (${formatDate(last.start, 'short')})`;
 }
 
@@ -27,12 +27,16 @@ function TrendChart({ title, points }: { title: string; points: TrendPoint[] }) 
     (ordered.length < 2 ? 0 : (index / (ordered.length - 1)) * (width - pad.left - pad.right));
   const y = (value: number) => pad.top + (1 - value / 100) * (height - pad.top - pad.bottom);
   // A period with no records breaks the line instead of drawing a false 0%.
-  const segments: string[][] = [[]];
+  let segment: string[] = [];
+  const segments: string[][] = [segment];
   ordered.forEach((point, index) => {
     const value = rate(point);
     if (value === null) {
-      if (segments[segments.length - 1].length > 0) segments.push([]);
-    } else segments[segments.length - 1].push(`${x(index)},${y(value)}`);
+      if (segment.length > 0) {
+        segment = [];
+        segments.push(segment);
+      }
+    } else segment.push(`${x(index)},${y(value)}`);
   });
   return (
     <Card role="region" aria-label={`${title} trend`}>

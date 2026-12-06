@@ -4,7 +4,7 @@ import { migrate as runMigrate, type Migration } from '../src/standard/migration
 
 // Shared setup for the *.integration.test.ts files. They need a dedicated test DB with database/migrations
 // applied; without TEST_DATABASE_URL each test is skipped (not passed).
-export const url = process.env.TEST_DATABASE_URL;
+export const url = process.env['TEST_DATABASE_URL'];
 
 // The runner takes the app's advisory lock key; tests use their own.
 const lockKey = 581_900;

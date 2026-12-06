@@ -11,6 +11,7 @@ import {
   weekdayOf,
   weekStart,
 } from '../src/periods.js';
+import { must } from './must.js';
 
 // First use on Thursday 2026-10-22, so four/twelve-week periods count from Sunday 2026-10-18.
 const anchor = '2026-10-22';
@@ -95,7 +96,10 @@ test('only real YYYY-MM-DD dates pass, with an English message otherwise', () =>
   assert.equal(isCalendarDate('2026-1-01'), false);
   const result = calendarDate.safeParse('2026-02-30');
   assert.equal(result.success, false);
-  assert.equal(result.error?.issues[0].message, 'Date must be a real date in YYYY-MM-DD format');
+  assert.equal(
+    must(result.error?.issues[0]).message,
+    'Date must be a real date in YYYY-MM-DD format',
+  );
 });
 
 test('days between counts calendar days across months and years', () => {
@@ -106,7 +110,7 @@ test('days between counts calendar days across months and years', () => {
 });
 
 test('a missing date and a date of the wrong type have different messages', () => {
-  const message = (input: unknown) => calendarDate.safeParse(input).error?.issues[0].message;
+  const message = (input: unknown) => must(calendarDate.safeParse(input).error?.issues[0]).message;
   assert.equal(message(undefined), 'Enter a date');
   assert.equal(message(20261022), 'Invalid date format');
 });

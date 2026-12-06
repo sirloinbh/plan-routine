@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import { anchorSettingKey, routineAnchorDate } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const routinesMigration = new URL('../../database/migrations/002_routines.sql', import.meta.url);
 
@@ -25,9 +26,11 @@ test(
           );
           await client.query(
             "INSERT INTO routine_checks (routine_id, period_start) VALUES ($1, '2026-10-22')",
-            [rows[0].id],
+            [must(rows[0]).id],
           );
-          await assert.rejects(client.query(sql.replaceAll(':id', String(rows[0].id))), { code });
+          await assert.rejects(client.query(sql.replaceAll(':id', String(must(rows[0]).id))), {
+            code,
+          });
         } finally {
           await client.query('ROLLBACK');
         }
@@ -75,9 +78,9 @@ test('a later anchor-date call does not write the row', { skip: !url, timeout: 3
         client.query<{ xmin: string }>('SELECT xmin::text FROM app_settings WHERE key = $1', [
           anchorSettingKey,
         ]);
-      const before = (await xmin()).rows[0].xmin;
+      const before = must((await xmin()).rows[0]).xmin;
       await routineAnchorDate(db, '2026-11-20');
-      assert.equal((await xmin()).rows[0].xmin, before);
+      assert.equal(must((await xmin()).rows[0]).xmin, before);
     } finally {
       await client.query('ROLLBACK');
     }
@@ -131,11 +134,11 @@ test(
                 body: { name, cadence: 'daily', category: 'wake' },
               });
               assert.equal(status, 201);
-              created.push((data.routine as { id: number }).id);
+              created.push((data['routine'] as { id: number }).id);
             }
             const names = async () => {
               const { data } = await call('/api/routines?cadence=daily');
-              return (data.routines as { id: number; name: string }[])
+              return (data['routines'] as { id: number; name: string }[])
                 .filter((routine) => created.includes(routine.id))
                 .map((routine) => routine.name);
             };
@@ -227,12 +230,12 @@ test(
               (rows as { id: number }[]).map((row) => row.id).filter((id) => ids.includes(id));
 
             const list = await call('/api/routines?cadence=weekly');
-            assert.deepEqual(inOrder(list.data.routines), ids);
+            assert.deepEqual(inOrder(list.data['routines']), ids);
 
             const checklist = await call('/api/checklist?cadence=weekly&date=2026-10-22');
-            assert.deepEqual(inOrder(checklist.data.items), ids);
+            assert.deepEqual(inOrder(checklist.data['items']), ids);
 
-            const before = (await call('/api/goals')).data.current as {
+            const before = (await call('/api/goals')).data['current'] as {
               period: { start: string };
             };
             const periodStart = before.period.start;
@@ -243,7 +246,7 @@ test(
               [ids, periodStart],
             );
             const goals = await call('/api/goals');
-            const { goals: current } = goals.data.current as { goals: unknown };
+            const { goals: current } = goals.data['current'] as { goals: unknown };
             assert.deepEqual(inOrder(current), ids);
 
             // Moving down from 999999 swaps it with 1000000, its neighbour by number.
@@ -253,7 +256,7 @@ test(
             });
             assert.equal(moved.status, 200);
             const after = await call('/api/routines?cadence=weekly');
-            assert.deepEqual(inOrder(after.data.routines), [
+            assert.deepEqual(inOrder(after.data['routines']), [
               ...ids.slice(0, 4),
               1000000,
               999999,

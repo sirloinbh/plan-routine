@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test(
   'a skipped routine-day leaves the week expected count, and the check count stays',
@@ -13,14 +14,14 @@ test(
         `INSERT INTO routines (name, cadence, category, created_at)
          VALUES ('Mood stats skip test', 'daily', 'care', '2026-01-01T00:00:00Z') RETURNING id`,
       );
-      const id = rows[0].id;
+      const id = must(rows[0]).id;
       try {
         await withApi(
           pool,
           async (call) => {
             const lastWeek = async () => {
               const { data } = await call('/api/mood-stats');
-              const weeks = data.weeks as { start: string; checked: number; total: number }[];
+              const weeks = data['weeks'] as { start: string; checked: number; total: number }[];
               return weeks.find((week) => week.start === '2026-10-18')!;
             };
             await client.query(
@@ -55,14 +56,14 @@ test(
         `INSERT INTO routines (name, cadence, category, created_at)
          VALUES ('Mood stats open day test', 'daily', 'care', '2026-01-01T00:00:00Z') RETURNING id`,
       );
-      const id = rows[0].id;
+      const id = must(rows[0]).id;
       try {
         await withApi(
           pool,
           async (call) => {
             const lastWeek = async () => {
               const { data } = await call('/api/mood-stats');
-              const weeks = data.weeks as { start: string; checked: number; total: number }[];
+              const weeks = data['weeks'] as { start: string; checked: number; total: number }[];
               return weeks.find((week) => week.start === '2026-10-18')!;
             };
             const open = await lastWeek();

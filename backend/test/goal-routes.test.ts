@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 type Row = {
   id: number;
@@ -66,15 +67,15 @@ test('the page data holds the period, weeks left, goals and past periods newest 
     async (call) => {
       const { status, data } = await call('/api/goals');
       assert.equal(status, 200);
-      assert.equal(data.today, '2026-10-22');
-      assert.equal(data.remainingWeeks, 12);
-      const current = data.current as { period: unknown; goals: Row[] };
+      assert.equal(data['today'], '2026-10-22');
+      assert.equal(data['remainingWeeks'], 12);
+      const current = data['current'] as { period: unknown; goals: Row[] };
       assert.deepEqual(current.period, { start: '2026-10-18', end: '2027-01-09' });
       assert.deepEqual(
         current.goals.map((row) => row.title),
         ['Current goal'],
       );
-      const past = data.past as { period: { start: string; end: string }; goals: Row[] }[];
+      const past = data['past'] as { period: { start: string; end: string }; goals: Row[] }[];
       assert.deepEqual(
         past.map((entry) => [entry.period, entry.goals.map((row) => row.id)]),
         [
@@ -85,7 +86,7 @@ test('the page data holds the period, weeks left, goals and past periods newest 
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'period_start <=')[0].params, ['2026-10-18']);
+  assert.deepEqual(must(issued(queries, 'period_start <=')[0]).params, ['2026-10-18']);
 });
 
 test('weeks left count the week in progress', async () => {
@@ -102,7 +103,7 @@ test('weeks left count the week in progress', async () => {
       pool,
       async (call) => {
         const { data } = await call('/api/goals');
-        assert.equal(data.remainingWeeks, weeks, current);
+        assert.equal(data['remainingWeeks'], weeks, current);
       },
       { today: () => current },
     );
@@ -119,12 +120,15 @@ test('a new goal goes to the current period in one transaction, with its text tr
         body: { title: ' Read 12 books ' },
       });
       assert.equal(status, 201);
-      assert.equal((data.goal as Row).title, 'Read 12 books');
+      assert.equal((data['goal'] as Row).title, 'Read 12 books');
     },
     { today },
   );
-  assert.deepEqual(issued(queries, 'INSERT INTO plans')[0].params, ['2026-10-18', 'Read 12 books']);
-  assert.equal(queries[0].sql, 'BEGIN');
+  assert.deepEqual(must(issued(queries, 'INSERT INTO plans')[0]).params, [
+    '2026-10-18',
+    'Read 12 books',
+  ]);
+  assert.equal(must(queries[0]).sql, 'BEGIN');
   assert.equal(queries.at(-1)?.sql, 'COMMIT');
 });
 
@@ -142,11 +146,11 @@ test('invalid goals are English 400s before any query', async () => {
       ] as const) {
         const { status, data } = await call('/api/goals', { method: 'POST', body: request });
         assert.equal(status, 400);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
       const badId = await call('/api/goals/abc', { method: 'DELETE' });
       assert.equal(badId.status, 400);
-      assert.equal(badId.data.error, 'Invalid goal ID');
+      assert.equal(badId.data['error'], 'Invalid goal ID');
     },
     { today },
   );
@@ -163,15 +167,15 @@ test('goals of the current period can change; past ones refuse and missing ones 
       assert.equal((await rename(1)).status, 200);
       const past = await rename(2);
       assert.equal(past.status, 400);
-      assert.equal(past.data.error, 'Goals of past periods cannot be edited');
+      assert.equal(past.data['error'], 'Goals of past periods cannot be edited');
       const missing = await rename(9);
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Goal not found');
+      assert.equal(missing.data['error'], 'Goal not found');
 
       assert.equal((await call('/api/goals/1', { method: 'DELETE' })).status, 200);
       const pastDelete = await call('/api/goals/2', { method: 'DELETE' });
       assert.equal(pastDelete.status, 400);
-      assert.equal(pastDelete.data.error, 'Goals of past periods cannot be edited');
+      assert.equal(pastDelete.data['error'], 'Goals of past periods cannot be edited');
       assert.equal((await call('/api/goals/9', { method: 'DELETE' })).status, 404);
     },
     { today },
@@ -201,13 +205,16 @@ test('reviews of past goals save in one transaction, with blank notes as none', 
   );
   const updates = issued(queries, 'SET achieved');
   assert.equal(updates.length, 1);
-  assert.deepEqual(updates[0].params, [
+  assert.deepEqual(must(updates[0]).params, [
     [2, 4],
     [true, null],
     ['Done it', null],
   ]);
-  assert.match(updates[0].sql, /FROM unnest\(\$1::bigint\[\], \$2::boolean\[\], \$3::text\[\]\)/);
-  assert.match(updates[0].sql, /IS DISTINCT FROM/);
+  assert.match(
+    must(updates[0]).sql,
+    /FROM unnest\(\$1::bigint\[\], \$2::boolean\[\], \$3::text\[\]\)/,
+  );
+  assert.match(must(updates[0]).sql, /IS DISTINCT FROM/);
   assert.equal(queries.at(-1)?.sql, 'COMMIT');
 });
 
@@ -227,7 +234,10 @@ test('reviewing a goal of the running period or a missing goal cancels everythin
         ]),
       );
       assert.equal(running.status, 400);
-      assert.equal(running.data.error, 'Goals of a period that has not ended cannot be reviewed');
+      assert.equal(
+        running.data['error'],
+        'Goals of a period that has not ended cannot be reviewed',
+      );
       const missing = await call(
         '/api/goals/reviews',
         putReviews([
@@ -236,7 +246,7 @@ test('reviewing a goal of the running period or a missing goal cancels everythin
         ]),
       );
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Goal not found');
+      assert.equal(missing.data['error'], 'Goal not found');
     },
     { today },
   );
@@ -274,12 +284,12 @@ test('invalid reviews are English 400s before any query', async () => {
       ] as const) {
         const { status, data } = await call('/api/goals/reviews', putReviews(reviews));
         assert.equal(status, 400);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
       const arrayBody = await call('/api/goals/reviews', { method: 'PUT', body: [] });
-      assert.equal(arrayBody.data.error, 'Invalid request format');
+      assert.equal(arrayBody.data['error'], 'Invalid request format');
       const noBody = await call('/api/goals/reviews', { method: 'PUT' });
-      assert.equal(noBody.data.error, 'There are no goals to review');
+      assert.equal(noBody.data['error'], 'There are no goals to review');
     },
     { today },
   );
@@ -293,10 +303,10 @@ test('goal input of the wrong type answers with one message, even if it has a le
     async (call) => {
       const goals = await call('/api/goals', { method: 'POST', body: { title: [] } });
       assert.equal(goals.status, 400);
-      assert.equal(goals.data.error, 'The goal must be text');
+      assert.equal(goals.data['error'], 'The goal must be text');
       const reviews = await call('/api/goals/reviews', { method: 'PUT', body: { reviews: '' } });
       assert.equal(reviews.status, 400);
-      assert.equal(reviews.data.error, 'There are no goals to review');
+      assert.equal(reviews.data['error'], 'There are no goals to review');
     },
     { today },
   );
@@ -315,7 +325,7 @@ test('a review request over the limit is refused before any query, and one at th
         body: { reviews: reviews(1001) },
       });
       assert.equal(over.status, 400);
-      assert.equal(over.data.error, 'You can review at most 1000 goals at a time');
+      assert.equal(over.data['error'], 'You can review at most 1000 goals at a time');
       assert.equal(queries.length, 0);
       // The fake pool finds none of these goals, so passing validation answers 404.
       const atLimit = await call('/api/goals/reviews', {
@@ -357,7 +367,7 @@ test('linking replaces the links of a current goal in one transaction', async ()
     async (call) => {
       const { status, data } = await call('/api/goals/9/routines', putLinks([1, 2]));
       assert.equal(status, 200);
-      assert.deepEqual(data.routines, [
+      assert.deepEqual(data['routines'], [
         { id: 1, name: '1' },
         { id: 2, name: '2' },
       ]);
@@ -372,7 +382,7 @@ test('linking replaces the links of a current goal in one transaction', async ()
   assert.ok(removed >= 0);
   assert.ok(removed < added);
   assert.equal(issued(queries, 'FOR SHARE').length, 1);
-  assert.deepEqual(issued(queries, 'INSERT INTO plan_routines')[0].params, [9, [1, 2]]);
+  assert.deepEqual(must(issued(queries, 'INSERT INTO plan_routines')[0]).params, [9, [1, 2]]);
 });
 
 test('linking refuses a routine that cannot serve a goal and changes nothing', async () => {
@@ -382,7 +392,7 @@ test('linking refuses a routine that cannot serve a goal and changes nothing', a
     async (call) => {
       const { status, data } = await call('/api/goals/9/routines', putLinks([1, 2]));
       assert.equal(status, 400);
-      assert.match(String(data.error), /cannot be linked/);
+      assert.match(String(data['error']), /cannot be linked/);
     },
     { today },
   );
@@ -396,7 +406,7 @@ test('linking answers for a missing goal and for one of a past period', async ()
     async (call) => {
       const { status, data } = await call('/api/goals/9/routines', putLinks([]));
       assert.equal(status, 404);
-      assert.equal(data.error, 'Goal not found');
+      assert.equal(data['error'], 'Goal not found');
     },
     { today },
   );
@@ -405,7 +415,7 @@ test('linking answers for a missing goal and for one of a past period', async ()
     async (call) => {
       const { status, data } = await call('/api/goals/9/routines', putLinks([]));
       assert.equal(status, 400);
-      assert.equal(data.error, 'Goals of past periods cannot be edited');
+      assert.equal(data['error'], 'Goals of past periods cannot be edited');
     },
     { today },
   );
@@ -425,12 +435,12 @@ test('linking refuses bad input in English before touching the database', async 
       ] as const) {
         const { status, data } = await call('/api/goals/9/routines', { method: 'PUT', body });
         assert.equal(status, 400);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
       const many = Array.from({ length: 201 }, (_, index) => index + 1);
       const tooMany = await call('/api/goals/9/routines', putLinks(many));
       assert.equal(tooMany.status, 400);
-      assert.match(String(tooMany.data.error), /at most 200 routines/);
+      assert.match(String(tooMany.data['error']), /at most 200 routines/);
       const badId = await call('/api/goals/abc/routines', putLinks([]));
       assert.equal(badId.status, 400);
     },

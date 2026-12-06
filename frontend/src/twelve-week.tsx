@@ -318,7 +318,9 @@ function CurrentGoals({
   const remove = async (goal: Goal) => {
     const index = goals.indexOf(goal);
     // The next goal, then the previous one. If this fails the row is still there, so stay on it.
-    const neighbours = [goals[index + 1], goals[index - 1]].filter(Boolean);
+    const neighbours = [goals[index + 1], goals[index - 1]].flatMap((neighbour) =>
+      neighbour ? [neighbour] : [],
+    );
     const ok = await run(
       () =>
         write.mutateAsync({ path: `${goalsPath}/${goal.id}`, method: 'DELETE' }).then(() =>

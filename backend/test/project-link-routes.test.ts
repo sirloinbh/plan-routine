@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { allowedUrl } from '../src/project-link-routes.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test.describe('allowed addresses', () => {
   for (const url of [
@@ -83,9 +84,9 @@ test('a project is stored with its name trimmed and its address normalised', asy
       body: { name: ' Budget ', url: ' https://EXAMPLE.com ' },
     });
     assert.equal(status, 201);
-    assert.deepEqual(data.project, stored);
+    assert.deepEqual(data['project'], stored);
   });
-  assert.deepEqual(queries[0].params, ['Budget', 'https://example.com/']);
+  assert.deepEqual(must(queries[0]).params, ['Budget', 'https://example.com/']);
 });
 
 test('bad projects are refused in English before the database', async () => {
@@ -114,27 +115,27 @@ test('bad projects are refused in English before the database', async () => {
     ] as const) {
       const { status, data } = await call('/api/project-links', { method: 'POST', body });
       assert.equal(status, 400);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
     const tooLong = await call('/api/project-links', {
       method: 'POST',
       body: { name: 'Budget', url: `https://a.example/${'x'.repeat(2048)}` },
     });
     assert.equal(tooLong.status, 400);
-    assert.match(String(tooLong.data.error), /2048 characters/);
+    assert.match(String(tooLong.data['error']), /2048 characters/);
     // A refused address gets one message, however long it is.
     const refusedLong = await call('/api/project-links', {
       method: 'POST',
       body: { name: 'Budget', url: `http://example.com/${'x'.repeat(2100)}` },
     });
-    assert.equal(refusedLong.data.error, 'The URL must be https:// or a private access address');
+    assert.equal(refusedLong.data['error'], 'The URL must be https:// or a private access address');
     // Short as typed, far longer once percent-encoded for storage.
     const encoded = await call('/api/project-links', {
       method: 'POST',
       body: { name: 'Budget', url: `https://a.example/${'é'.repeat(1000)}` },
     });
     assert.equal(encoded.status, 400);
-    assert.match(String(encoded.data.error), /2048 characters/);
+    assert.match(String(encoded.data['error']), /2048 characters/);
   });
   assert.equal(queries.length, 0);
 });
@@ -144,7 +145,7 @@ test('removing answers for a missing project', async () => {
   await withApi(pool, async (call) => {
     const missing = await call('/api/project-links/9', { method: 'DELETE' });
     assert.equal(missing.status, 404);
-    assert.equal(missing.data.error, 'Project not found');
+    assert.equal(missing.data['error'], 'Project not found');
     assert.equal((await call('/api/project-links/abc', { method: 'DELETE' })).status, 400);
   });
 });
@@ -158,7 +159,7 @@ test('a routine link is set or cleared, and refused for something missing', asyn
       body: { projectLinkId: 7 },
     });
     assert.equal(set.status, 200);
-    assert.deepEqual(set.data.routine, routine);
+    assert.deepEqual(set.data['routine'], routine);
     const cleared = await call('/api/routines/1/project-link', {
       method: 'PUT',
       body: { projectLinkId: null },
@@ -180,7 +181,7 @@ test('a routine link is set or cleared, and refused for something missing', asyn
       body: { projectLinkId: 7 },
     });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Routine or project not found');
+    assert.equal(data['error'], 'Routine or project not found');
     for (const body of [{}, { projectLinkId: 'abc' }, { projectLinkId: '7' }, []]) {
       const refused = await call('/api/routines/1/project-link', { method: 'PUT', body });
       assert.equal(refused.status, 400);
@@ -203,6 +204,6 @@ test('a project name that clashes ignoring case gets a 409 that says so', async 
       body: { name: 'foo', url: 'https://a.example' },
     });
     assert.equal(status, 409);
-    assert.equal(data.error, 'A project with this name already exists (names ignore case)');
+    assert.equal(data['error'], 'A project with this name already exists (names ignore case)');
   });
 });

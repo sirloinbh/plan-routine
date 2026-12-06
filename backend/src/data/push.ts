@@ -1,5 +1,6 @@
 import { dailyRoutineOn } from './day-records.js';
 import type { Db } from './routines.js';
+import { onlyRow } from './rows.js';
 
 // Queries for the push reminder: its settings in app_settings, the subscription count and the daily "already handled"
 // marker. Routes and the scheduler decide what to do; the SQL lives here.
@@ -29,7 +30,7 @@ export async function countSubscriptions(db: Db) {
   const { rows } = await db.query<{ n: number }>(
     'SELECT count(*)::int AS n FROM push_subscriptions',
   );
-  return rows[0].n;
+  return onlyRow(rows).n;
 }
 
 // One statement: a new endpoint is added only below the limit, a known one always refreshes its keys. False when the

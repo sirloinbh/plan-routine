@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const migration = new URL('../../database/migrations/015_mandalarts.sql', import.meta.url);
 
@@ -35,7 +36,7 @@ test(
           await client.query('SAVEPOINT s');
           await assert.rejects(
             client.query(
-              `INSERT INTO mandalart_cells (mandalart_id, block, position, text) VALUES (${rows[0].id}, ${values})`,
+              `INSERT INTO mandalart_cells (mandalart_id, block, position, text) VALUES (${must(rows[0]).id}, ${values})`,
             ),
             { code: '23514' },
           );
@@ -58,26 +59,26 @@ test(
           body: { title: 'DB test' },
         });
         assert.equal(created.status, 201);
-        const { id } = created.data.mandalart as Mandalart;
+        const { id } = created.data['mandalart'] as Mandalart;
         try {
           const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => ''));
-          grid[4][4] = 'Main goal';
-          grid[4][1] = 'Health';
-          grid[4][7] = 'Work';
-          grid[1][0] = 'Walk';
-          grid[7][8] = 'Ship';
+          must(grid[4])[4] = 'Main goal';
+          must(grid[4])[1] = 'Health';
+          must(grid[4])[7] = 'Work';
+          must(grid[1])[0] = 'Walk';
+          must(grid[7])[8] = 'Ship';
           const saved = await call(`/api/mandalarts/${id}/cells`, {
             method: 'PUT',
             body: { cells: grid },
           });
           assert.equal(saved.status, 200);
-          const read = (await call(`/api/mandalarts/${id}`)).data.mandalart as Mandalart;
+          const read = (await call(`/api/mandalarts/${id}`)).data['mandalart'] as Mandalart;
           assert.equal(read.cells.flat().length, 81);
-          assert.equal(read.cells[4][4], 'Main goal');
-          assert.equal(read.cells[1][4], 'Health');
-          assert.equal(read.cells[7][4], 'Work');
-          assert.equal(read.cells[1][0], 'Walk');
-          assert.equal(read.cells[7][8], 'Ship');
+          assert.equal(must(read.cells[4])[4], 'Main goal');
+          assert.equal(must(read.cells[1])[4], 'Health');
+          assert.equal(must(read.cells[7])[4], 'Work');
+          assert.equal(must(read.cells[1])[0], 'Walk');
+          assert.equal(must(read.cells[7])[8], 'Ship');
           // All 81 cells are stored.
           const stored = await client.query(
             'SELECT count(*)::int AS n FROM mandalart_cells WHERE mandalart_id = $1',
@@ -86,19 +87,19 @@ test(
           assert.equal(stored.rows[0].n, 81);
 
           // Changing a sub-goal changes the centre of its block; a client-sent centre is ignored.
-          grid[4][1] = 'Fitness';
-          grid[7][4] = 'forged';
+          must(grid[4])[1] = 'Fitness';
+          must(grid[7])[4] = 'forged';
           await call(`/api/mandalarts/${id}/cells`, { method: 'PUT', body: { cells: grid } });
-          const changed = (await call(`/api/mandalarts/${id}`)).data.mandalart as Mandalart;
-          assert.equal(changed.cells[1][4], 'Fitness');
-          assert.equal(changed.cells[7][4], 'Work');
+          const changed = (await call(`/api/mandalarts/${id}`)).data['mandalart'] as Mandalart;
+          assert.equal(must(changed.cells[1])[4], 'Fitness');
+          assert.equal(must(changed.cells[7])[4], 'Work');
 
           const renamed = await call(`/api/mandalarts/${id}`, {
             method: 'PATCH',
             body: { title: 'Renamed' },
           });
-          assert.equal((renamed.data.mandalart as Mandalart).title, 'Renamed');
-          const list = (await call('/api/mandalarts')).data.mandalarts as {
+          assert.equal((renamed.data['mandalart'] as Mandalart).title, 'Renamed');
+          const list = (await call('/api/mandalarts')).data['mandalarts'] as {
             id: number;
             filledCount: number;
           }[];

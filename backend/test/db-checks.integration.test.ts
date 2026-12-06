@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { anchorSettingKey } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test(
   'checks persist, never duplicate, and leave the checklist with an archived routine',
@@ -26,13 +27,13 @@ test(
                 method: 'POST',
                 body: { name, cadence: 'daily', category: 'care' },
               });
-              created.push((data.routine as { id: number }).id);
+              created.push((data['routine'] as { id: number }).id);
             }
             const [target, other] = created;
             const checked = async (date: string) => {
               const { status, data } = await call(`/api/checklist?date=${date}`);
               assert.equal(status, 200);
-              return (data.items as { id: number; checked: boolean }[])
+              return (data['items'] as { id: number; checked: boolean }[])
                 .filter((item) => created.includes(item.id))
                 .map((item) => [item.id, item.checked]);
             };
@@ -130,7 +131,7 @@ test(
               method: 'POST',
               body: { name: 'Archive and check race', cadence: 'daily', category: 'care' },
             });
-            const id = (data.routine as { id: number }).id;
+            const id = (data['routine'] as { id: number }).id;
             created.push(id);
             const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
 
@@ -139,7 +140,7 @@ test(
             try {
               await client.query('UPDATE routines SET archived_at = now() WHERE id = $1', [id]);
               answer = call(`/api/routines/${id}/checks/2026-10-22`, { method: 'PUT' });
-              await waitUntilBlockedBy(pool, rows[0].pid);
+              await waitUntilBlockedBy(pool, must(rows[0]).pid);
               await client.query('COMMIT');
             } catch (error) {
               await client.query('ROLLBACK').catch(() => {});
@@ -191,17 +192,17 @@ test(
               body: { name: 'Weekly cleaning', cadence: 'weekly' },
             });
             assert.equal(added.status, 201);
-            const { id, category } = added.data.routine as { id: number; category: unknown };
+            const { id, category } = added.data['routine'] as { id: number; category: unknown };
             created.push(id);
             assert.equal(category, null);
 
             const week = async () => {
               const { status, data } = await call('/api/checklist?cadence=weekly');
               assert.equal(status, 200);
-              const item = (data.items as { id: number; checked: boolean }[]).find(
+              const item = (data['items'] as { id: number; checked: boolean }[]).find(
                 (entry) => entry.id === id,
               );
-              return { period: data.period, checked: item?.checked };
+              return { period: data['period'], checked: item?.checked };
             };
             const rows = async () =>
               (
@@ -216,7 +217,7 @@ test(
             // Thursday's check holds until Saturday; checking again that week adds no row.
             const put = await call(`/api/routines/${id}/checks/2026-10-22`, { method: 'PUT' });
             assert.equal(put.status, 200);
-            assert.deepEqual(put.data.period, thisWeek);
+            assert.deepEqual(put.data['period'], thisWeek);
             today = '2026-10-24';
             assert.deepEqual(await week(), { period: thisWeek, checked: true });
             const again = await call(`/api/routines/${id}/checks/2026-10-24`, { method: 'PUT' });
@@ -239,14 +240,14 @@ test(
               method: 'POST',
               body: { name: 'Weekly budget', cadence: 'weekly' },
             });
-            const secondId = (second.data.routine as { id: number }).id;
+            const secondId = (second.data['routine'] as { id: number }).id;
             created.push(secondId);
             const moved = await call(`/api/routines/${secondId}/move`, {
               method: 'POST',
               body: { direction: 'up' },
             });
             assert.equal(moved.status, 200);
-            const order = (moved.data.routines as { id: number }[]).map((routine) => routine.id);
+            const order = (moved.data['routines'] as { id: number }[]).map((routine) => routine.id);
             assert.ok(order.indexOf(secondId) < order.indexOf(id));
             const renamed = await call(`/api/routines/${secondId}`, {
               method: 'PATCH',
@@ -300,19 +301,19 @@ test(
               body: { name: 'Wash bedding', cadence: 'four_week' },
             });
             assert.equal(added.status, 201);
-            const { id } = added.data.routine as { id: number };
+            const { id } = added.data['routine'] as { id: number };
             created.push(id);
 
             const period = async () => {
               const { status, data } = await call('/api/checklist?cadence=four_week');
               assert.equal(status, 200);
-              const item = (data.items as { id: number; checked: boolean }[]).find(
+              const item = (data['items'] as { id: number; checked: boolean }[]).find(
                 (entry) => entry.id === id,
               );
               return {
-                period: data.period,
-                remainingDays: data.remainingDays,
-                endsSoon: data.endsSoon,
+                period: data['period'],
+                remainingDays: data['remainingDays'],
+                endsSoon: data['endsSoon'],
                 checked: item?.checked,
               };
             };
@@ -333,7 +334,7 @@ test(
 
             const put = await call(`/api/routines/${id}/checks/2026-10-22`, { method: 'PUT' });
             assert.equal(put.status, 200);
-            assert.deepEqual(put.data.period, first);
+            assert.deepEqual(put.data['period'], first);
 
             // The last day of the period: still checked, and checking again adds no row.
             today = '2026-11-14';

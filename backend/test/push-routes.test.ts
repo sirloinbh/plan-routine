@@ -82,11 +82,11 @@ test('PUT settings validates the time and the switch', async () => {
         put({ reminderOn: true, reminderTime: time }),
       );
       assert.equal(status, 400, String(time));
-      assert.match(String(data.error), /reminder time/i);
+      assert.match(String(data['error']), /reminder time/i);
     }
     const bad = await call('/api/push/settings', put({ reminderOn: 'yes', reminderTime: '21:00' }));
     assert.equal(bad.status, 400);
-    assert.equal(bad.data.error, 'Reminders must be on or off');
+    assert.equal(bad.data['error'], 'Reminders must be on or off');
     assert.equal((await call('/api/push/settings', put([]))).status, 400);
   });
 });
@@ -95,7 +95,7 @@ test('subscribing needs the keys on the server and a valid subscription', async 
   await withApi(fakePool().pool, async (call) => {
     const refused = await call('/api/push/subscription', put(subscription));
     assert.equal(refused.status, 409);
-    assert.equal(refused.data.error, 'Push reminders are not set up on the server');
+    assert.equal(refused.data['error'], 'Push reminders are not set up on the server');
   });
   const { pool, statements } = fakePool(1);
   await withApi(
@@ -130,7 +130,7 @@ test('a new device past the limit is refused', async () => {
     async (call) => {
       const { status, data } = await call('/api/push/subscription', put(subscription));
       assert.equal(status, 400);
-      assert.equal(data.error, 'At most 20 devices can be subscribed');
+      assert.equal(data['error'], 'At most 20 devices can be subscribed');
     },
     { vapid },
   );
@@ -161,14 +161,14 @@ test('the test push is refused without keys or devices', async () => {
   await withApi(fakePool().pool, async (call) => {
     const { status, data } = await call('/api/push/test', { method: 'POST' });
     assert.equal(status, 409);
-    assert.equal(data.error, 'Push reminders are not set up on the server');
+    assert.equal(data['error'], 'Push reminders are not set up on the server');
   });
   await withApi(
     fakePool().pool,
     async (call) => {
       const { status, data } = await call('/api/push/test', { method: 'POST' });
       assert.equal(status, 409);
-      assert.equal(data.error, 'No device has notifications turned on');
+      assert.equal(data['error'], 'No device has notifications turned on');
     },
     { vapid, sendPush: send },
   );

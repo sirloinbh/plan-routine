@@ -5,6 +5,7 @@ import { runReminder, uncheckedToday } from '../src/reminder.js';
 import type { PushTarget } from '../src/standard/web-push.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const day = '2026-11-26'; // a Thursday
 const evening = new Date('2026-11-26T12:05:00Z'); // 21:05 in Seoul
@@ -34,7 +35,7 @@ test(
            VALUES ($1, 'daily', 'care', $2::smallint[], $3) RETURNING id`,
           [name, weekdays, createdAt],
         );
-        ids[name] = rows[0].id;
+        ids[name] = must(rows[0]).id;
       };
       try {
         await insert('Push open', null, '2026-01-01T00:00:00Z');
@@ -85,8 +86,8 @@ test(
         );
         const result = await runReminder(pool, send, new Date('2026-11-26T12:10:00Z'));
         assert.deepEqual(result, { status: 'sent', sent: 1, removed: 1, failed: 0 });
-        assert.equal(sent[0].target.endpoint, 'https://push.example/ok');
-        const payload = JSON.parse(sent[0].payload);
+        assert.equal(must(sent[0]).target.endpoint, 'https://push.example/ok');
+        const payload = JSON.parse(must(sent[0]).payload);
         assert.equal(payload.url, '/today');
         assert.match(payload.body, /Push open/);
         assert.doesNotMatch(payload.body, /Push (checked|skipped|weekday off|future)/);
@@ -193,7 +194,7 @@ test(
           { vapid, sendPush },
         );
         assert.equal(sent.length, 1);
-        assert.equal(JSON.parse(sent[0].payload).title, 'Test notification');
+        assert.equal(JSON.parse(must(sent[0]).payload).title, 'Test notification');
         const left = await client.query('SELECT endpoint FROM push_subscriptions');
         assert.deepEqual(left.rows, [{ endpoint: 'https://push.example/ok' }]);
         const mark = await client.query(

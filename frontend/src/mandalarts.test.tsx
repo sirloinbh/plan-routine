@@ -6,6 +6,7 @@ import { cellLabel } from './mandalart-cells';
 import { MandalartGrid } from './mandalart-grid';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { findLive } from './test/live';
+import { must } from './test/must.js';
 import { render } from './test/render';
 
 const reply = (status: number, body: unknown) =>
@@ -15,10 +16,10 @@ const emptyCells = () => Array.from({ length: 9 }, () => Array.from({ length: 9 
 // Main goal, sub-goal 1 (position 0) with its centre mirrored, and one action of sub-goal 1.
 const filled = () => {
   const cells = emptyCells();
-  cells[4][4] = 'Be healthy';
-  cells[4][0] = 'Sleep well';
-  cells[0][4] = 'Sleep well';
-  cells[0][1] = 'In bed by 11';
+  must(cells[4])[4] = 'Be healthy';
+  must(cells[4])[0] = 'Sleep well';
+  must(cells[0])[4] = 'Sleep well';
+  must(cells[0])[1] = 'In bed by 11';
   return cells;
 };
 

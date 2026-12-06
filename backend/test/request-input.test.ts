@@ -28,16 +28,16 @@ test('broken JSON gets an English 400 whichever route it is sent to', async () =
       ['PATCH', '/api/routines/1'],
       ['POST', '/api/goals'],
       ['PUT', '/api/diary/2026-10-22'],
-    ]) {
+    ] satisfies [string, string][]) {
       const { status, data } = await call(path, { method, raw: '{"name":' });
       assert.equal(status, 400, path);
-      assert.equal(data.error, notJson, path);
+      assert.equal(data['error'], notJson, path);
     }
     // The JSON parser takes only objects and arrays, so these are refused the same way.
     for (const raw of ['5', 'true', '"text"']) {
       const { status, data } = await call('/api/routines', { method: 'POST', raw });
       assert.equal(status, 400, raw);
-      assert.equal(data.error, notJson, raw);
+      assert.equal(data['error'], notJson, raw);
     }
   });
 });
@@ -49,7 +49,7 @@ test('a body over the limit gets an English 413', async () => {
       raw: JSON.stringify({ name: 'x'.repeat(300 * 1024) }),
     });
     assert.equal(status, 413);
-    assert.equal(data.error, 'Request body is too large');
+    assert.equal(data['error'], 'Request body is too large');
   });
 });
 
@@ -61,7 +61,7 @@ test('a character set the server cannot read gets an English 415', async () => {
       contentType: 'application/json; charset=latin1',
     });
     assert.equal(status, 415);
-    assert.equal(data.error, cannotProcess);
+    assert.equal(data['error'], cannotProcess);
   });
 });
 
@@ -69,7 +69,7 @@ test('an address that cannot be decoded gets an English 400', async () => {
   await withApi(untouchedPool(), async (call) => {
     const { status, data } = await call('/api/routines/%E0%A4%A', { method: 'PATCH', body: {} });
     assert.equal(status, 400);
-    assert.equal(data.error, cannotProcess);
+    assert.equal(data['error'], cannotProcess);
   });
 });
 
@@ -83,10 +83,10 @@ test('a body that is not an object gets an English 400 on every route that reads
       ['PATCH', '/api/goals/1'],
       ['PUT', '/api/goals/reviews'],
       ['PUT', '/api/diary/2026-10-22'],
-    ]) {
+    ] satisfies [string, string][]) {
       const { status, data } = await call(path, { method, body: [] });
       assert.equal(status, 400, path);
-      assert.equal(data.error, refused, path);
+      assert.equal(data['error'], refused, path);
     }
   });
 });
@@ -98,10 +98,10 @@ test('a routine name with a NUL character gets an English 400', async () => {
       body: { name: 'a\0b', cadence: 'weekly' },
     });
     assert.equal(created.status, 400);
-    assert.equal(created.data.error, 'Contains characters that are not allowed');
+    assert.equal(created.data['error'], 'Contains characters that are not allowed');
     const renamed = await call('/api/routines/1', { method: 'PATCH', body: { name: 'a\0b' } });
     assert.equal(renamed.status, 400);
-    assert.equal(renamed.data.error, 'Contains characters that are not allowed');
+    assert.equal(renamed.data['error'], 'Contains characters that are not allowed');
   });
 });
 
@@ -118,7 +118,7 @@ test('an unexpected error stays a 500 unless it carries a 4xx status', async () 
       await withApi(pool, async (call) => {
         const response = await call('/api/health');
         assert.equal(response.status, 500);
-        assert.equal(response.data.error, 'Server error');
+        assert.equal(response.data['error'], 'Server error');
       });
     }
   } finally {
@@ -133,7 +133,7 @@ test('a request with many errors gets at most ten messages and a count of the re
       body: { reviews: Array.from({ length: 15 }, () => 1) },
     });
     assert.equal(status, 400);
-    const parts = String(data.error).split(', ');
+    const parts = String(data['error']).split(', ');
     assert.equal(parts.length, 11);
     assert.equal(parts.at(-1), 'and 5 more');
   });
@@ -146,9 +146,9 @@ test('ten errors are shown in full, with no count', async () => {
       body: { reviews: Array.from({ length: 10 }, () => 1) },
     });
     assert.equal(status, 400);
-    const parts = String(data.error).split(', ');
+    const parts = String(data['error']).split(', ');
     assert.equal(parts.length, 10);
-    assert.doesNotMatch(String(data.error), / more/);
+    assert.doesNotMatch(String(data['error']), / more/);
   });
 });
 
@@ -162,11 +162,11 @@ test('every route that reads a body answers broken JSON and bare values with the
       ['PATCH', '/api/goals/1'],
       ['PUT', '/api/goals/reviews'],
       ['PUT', '/api/diary/2026-10-22'],
-    ]) {
+    ] satisfies [string, string][]) {
       for (const raw of ['{', 'null', '1', '"x"', 'true']) {
         const { status, data } = await call(path, { method, raw });
         assert.equal(status, 400, `${path} ${raw}`);
-        assert.equal(data.error, notJson, `${path} ${raw}`);
+        assert.equal(data['error'], notJson, `${path} ${raw}`);
       }
     }
   });

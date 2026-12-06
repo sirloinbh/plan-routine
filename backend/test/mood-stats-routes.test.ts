@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { buildMoodWeeks, moodWeeks } from '../src/mood-stats-routes.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // 2026-10-22 is a Thursday; its week runs Sunday 2026-10-18 to Saturday 2026-10-24, as on the stats page.
 const today = '2026-10-22';
@@ -12,7 +13,7 @@ const today = '2026-10-22';
 test('weeks run Sunday to Saturday, oldest first, and end with the current week', () => {
   const weeks = buildMoodWeeks(today, [], []);
   assert.equal(weeks.length, moodWeeks);
-  assert.equal(weeks[0].start, '2026-08-02');
+  assert.equal(must(weeks[0]).start, '2026-08-02');
   assert.deepEqual([weeks.at(-1)!.start, weeks.at(-1)!.end], ['2026-10-18', '2026-10-24']);
   assert.deepEqual(weeks[0], {
     start: '2026-08-02',
@@ -73,15 +74,15 @@ test('the route reads the days and the scores of the last 12 weeks', async () =>
     async (call) => {
       const { status, data } = await call('/api/mood-stats');
       assert.equal(status, 200);
-      assert.equal(data.today, today);
-      const weeks = data.weeks as { mood: number | null; checked: number }[];
+      assert.equal(data['today'], today);
+      const weeks = data['weeks'] as { mood: number | null; checked: number }[];
       assert.equal(weeks.length, moodWeeks);
       assert.deepEqual([weeks.at(-1)!.mood, weeks.at(-1)!.checked], [5, 1]);
     },
     { today: () => today },
   );
-  assert.deepEqual(queries[0].params, ['2026-08-02', today]);
-  assert.deepEqual(queries[1].params, ['2026-08-02', today]);
+  assert.deepEqual(must(queries[0]).params, ['2026-08-02', today]);
+  assert.deepEqual(must(queries[1]).params, ['2026-08-02', today]);
 });
 
 test('skipped routine-days are left out of the expected count, as on the records page', async () => {
@@ -95,7 +96,7 @@ test('skipped routine-days are left out of the expected count, as on the records
   await withApi(pool, async (call) => assert.equal((await call('/api/mood-stats')).status, 200), {
     today: () => today,
   });
-  assert.match(queries[0], /NOT EXISTS \(\s*SELECT 1 FROM routine_skips/);
+  assert.match(must(queries[0]), /NOT EXISTS \(\s*SELECT 1 FROM routine_skips/);
 });
 
 test('today counts only routines already done, as on the stats page', async () => {
@@ -111,8 +112,8 @@ test('today counts only routines already done, as on the stats page', async () =
   });
   // The days query binds today as $2 and keeps a day before it, or a routine with a check that day.
   assert.match(
-    queries[0].sql,
+    must(queries[0]).sql,
     /days\.date < \$2::date OR EXISTS \(\s*SELECT 1 FROM routine_checks/,
   );
-  assert.equal(queries[0].params[1], today);
+  assert.equal(must(queries[0]).params[1], today);
 });

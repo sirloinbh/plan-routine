@@ -10,6 +10,7 @@ import {
 import { routineAnchorDate } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Issue #403: GET /api/stats reads only a window of checks in full. This compares its output with
 // buildStats over every stored row (what the endpoint did before) on a fixed, year-long data set.
@@ -30,8 +31,8 @@ test(
            VALUES ($1, $2, CASE WHEN $2 = 'daily' THEN 'exercise' END, '2030-03-01T00:00:00Z', $3, $4, $5) RETURNING id`,
           [name, cadence, extra.weekdays ?? null, extra.timesPerWeek ?? null, extra.unit ?? null],
         );
-        created.push(rows[0].id);
-        return rows[0].id;
+        created.push(must(rows[0]).id);
+        return must(rows[0]).id;
       };
       try {
         const daily = await add('Window daily', 'daily');

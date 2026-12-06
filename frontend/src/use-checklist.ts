@@ -63,7 +63,8 @@ export function useChecklist<T extends ChecklistItem>(cadence: string, onSaveFai
             ...loaded,
             items: loaded.items.map((item) => {
               const key = `${loaded.date}/${item.id}`;
-              return key in pending ? withChecked(item, pending[key]) : item;
+              const checked = pending[key];
+              return checked === undefined ? item : withChecked(item, checked);
             }),
           }
         : loaded,

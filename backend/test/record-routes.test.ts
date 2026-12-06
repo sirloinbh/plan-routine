@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const wake = {
   id: 1,
@@ -58,7 +59,7 @@ test('the calendar defaults to this month and stops at today', async () => {
     },
     { today },
   );
-  assert.deepEqual(queries[0].params, ['2026-10-01', '2026-10-22']);
+  assert.deepEqual(must(queries[0]).params, ['2026-10-01', '2026-10-22']);
 });
 
 test('a past month covers every day, across year ends and February', async () => {
@@ -73,12 +74,12 @@ test('a past month covers every day, across year ends and February', async () =>
       pool,
       async (call) => {
         const { data } = await call(`/api/records?month=${month}`);
-        assert.equal(data.previousMonth, previous, month);
-        assert.equal(data.nextMonth, next, month);
+        assert.equal(data['previousMonth'], previous, month);
+        assert.equal(data['nextMonth'], next, month);
       },
       { today },
     );
-    assert.deepEqual(queries[0].params, [`${month}-01`, last]);
+    assert.deepEqual(must(queries[0]).params, [`${month}-01`, last]);
   }
 });
 
@@ -88,7 +89,7 @@ test('the earliest month has no previous month', async () => {
     pool,
     async (call) => {
       const { data } = await call('/api/records?month=2000-01');
-      assert.equal(data.previousMonth, null);
+      assert.equal(data['previousMonth'], null);
     },
     { today },
   );
@@ -107,7 +108,7 @@ test('bad, future and too old months are English 400s before any query', async (
       ] as const) {
         const { status, data } = await call(`/api/records?month=${month}`);
         assert.equal(status, 400);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
     },
     { today },
@@ -132,7 +133,7 @@ test('a day shows its routines, including archived ones, with progress and the d
     },
     { today },
   );
-  assert.deepEqual(queries[0].params, ['2026-10-20']);
+  assert.deepEqual(must(queries[0]).params, ['2026-10-20']);
 });
 
 test('a day with no record answers empty, and old days have no time limit', async () => {
@@ -142,9 +143,9 @@ test('a day with no record answers empty, and old days have no time limit', asyn
     async (call) => {
       const { status, data } = await call('/api/records/2020-03-01');
       assert.equal(status, 200);
-      assert.deepEqual(data.progress, { checked: 0, total: 0 });
-      assert.deepEqual(data.routines, []);
-      assert.equal(data.diary, null);
+      assert.deepEqual(data['progress'], { checked: 0, total: 0 });
+      assert.deepEqual(data['routines'], []);
+      assert.equal(data['diary'], null);
     },
     { today },
   );
@@ -162,7 +163,7 @@ test('future, too old and impossible days are English 400s before any query', as
       ] as const) {
         const { status, data } = await call(`/api/records/${date}`);
         assert.equal(status, 400);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
     },
     { today },
