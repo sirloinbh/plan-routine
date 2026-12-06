@@ -308,8 +308,12 @@ describe('showing and saving an entry', () => {
     await type('Looking back on the day', '  A good day ');
     await type('What went well (optional)', 'Woke up early');
     expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
+    // #414 The state beside Save: the draft is kept on this device, then Saved after the save.
+    expect(screen.getByText(/Draft kept on this device/)).toBeInTheDocument();
     press('Save');
     await flush();
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    expect(screen.queryByText(/Draft kept on this device/)).not.toBeInTheDocument();
     expect(api.writes).toEqual([
       {
         path: `/api/diary/${today}`,

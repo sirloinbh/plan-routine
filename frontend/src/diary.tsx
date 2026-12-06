@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
+import { ScoreField } from './components/score-field/score-field';
+import { StickyActionBar } from './components/scroll-aids/sticky-action-bar';
 import { Button } from './components/ui/button';
 import { Card, CardContent } from './components/ui/card';
 import { Notice } from './components/ui/notice';
@@ -16,7 +18,6 @@ import {
   useDiaryDraft,
 } from './diary-draft';
 import { diaryLimits } from './diary-limits';
-import { ScoreField } from './diary-scores';
 import { isFocusFree, useDateHeading } from './focus-moves';
 import { dateHeading } from './format-date';
 import { LabeledTextarea } from './labeled-textarea';
@@ -51,9 +52,9 @@ const fieldIds: Record<keyof DiaryForm, string> = {
   goodNote: 'diary-good',
   regretNote: 'diary-regret',
   tomorrowNote: 'diary-tomorrow',
-  // The first radio button of the score, where focus goes.
-  mood: 'diary-mood-1',
-  energy: 'diary-energy-1',
+  // The score's radio group (focus goes to its first radio button).
+  mood: 'diary-mood',
+  energy: 'diary-energy',
 };
 
 const formFrom = (entry: DiaryEntry | null): DiaryForm => ({
@@ -82,6 +83,8 @@ export function Diary() {
   // The field the server refused in the last save, named in its 400 answer.
   const [invalidField, setInvalidField] = useState<keyof DiaryForm | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  // #414 True from a save until the next edit, for the Saved word beside the Save button.
+  const [justSaved, setJustSaved] = useState(false);
   const saveButton = useRef<HTMLButtonElement>(null);
   const discardButton = useRef<HTMLButtonElement>(null);
   const confirmDiscardButton = useRef<HTMLButtonElement>(null);
@@ -163,6 +166,9 @@ export function Diary() {
   );
 
   const dirty = !sameForm(form, savedForm);
+  useEffect(() => {
+    if (dirty) setJustSaved(false);
+  }, [dirty]);
 
   const setScore = (field: 'mood' | 'energy') => (value: number | null) => {
     setConfirmingDiscard(false);
@@ -208,6 +214,7 @@ export function Diary() {
       clearDraft(target, form);
       setForm(formFrom(entry));
       setSavedForm(formFrom(entry));
+      setJustSaved(true);
       status(`Saved the diary entry for ${formatDate(target)}`);
     } catch (cause) {
       error(cause);
@@ -224,7 +231,13 @@ export function Diary() {
           setSaving(false);
           setInvalidField(field);
         });
-        if (free) document.getElementById(fieldIds[field])?.focus();
+        if (free) {
+          const id = fieldIds[field];
+          (
+            document.getElementById(id) ??
+            document.querySelector<HTMLElement>(`input[name="${id}"]`)
+          )?.focus();
+        }
       }
     } finally {
       setSaving(false);
@@ -358,73 +371,84 @@ export function Diary() {
               invalid={invalidField === 'tomorrowNote'}
               onChange={setField('tomorrowNote')}
             />
-            <div className="flex flex-wrap gap-x-8 gap-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <ScoreField
-                id="diary-mood"
+                name="diary-mood"
                 label="Mood (optional)"
-                low="low"
-                high="great"
+                lowLabel="1 = low"
+                highLabel="5 = great"
                 value={form.mood}
                 disabled={readOnly}
                 onChange={setScore('mood')}
               />
               <ScoreField
-                id="diary-energy"
+                name="diary-energy"
                 label="Energy (optional)"
-                low="drained"
-                high="full of energy"
+                lowLabel="1 = drained"
+                highLabel="5 = full of energy"
                 value={form.energy}
                 disabled={readOnly}
                 onChange={setScore('energy')}
               />
             </div>
             {noticeAtSave && <Notice notice={notice} />}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button ref={saveButton} type="submit">
-                {saving && <Spinner size="sm" label="Saving" />}
-                Save
-              </Button>
-              {dirty && (
-                <span className="text-body-sm text-muted-foreground">
-                  {draftFailed
-                    ? 'You have unsaved changes. They are not saved as a draft, so leaving will lose them'
-                    : 'You have unsaved changes'}
-                </span>
-              )}
-              {dirty &&
-                !readOnly &&
-                (confirmingDiscard ? (
-                  <>
+            <StickyActionBar
+              label="Save the entry"
+              className="bottom-14 sm:bottom-0 sm:justify-start"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <Button ref={saveButton} type="submit">
+                  {saving && <Spinner size="sm" label="Saving" />}
+                  Save
+                </Button>
+                {dirty ? (
+                  <span className="text-body-sm text-muted-foreground">
+                    {draftFailed
+                      ? 'You have unsaved changes. They are not saved as a draft, so leaving will lose them'
+                      : 'You have unsaved changes'}
+                    {!draftFailed && <span> · Draft kept on this device</span>}
+                  </span>
+                ) : (
+                  // The saved notice above already announces; this word is only for the eye.
+                  <span className="text-caption text-muted-foreground">
+                    {justSaved ? 'Saved' : ''}
+                  </span>
+                )}
+                {dirty &&
+                  !readOnly &&
+                  (confirmingDiscard ? (
+                    <>
+                      <Button
+                        ref={confirmDiscardButton}
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={discard}
+                      >
+                        Confirm discard
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => askDiscard(false)}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
                     <Button
-                      ref={confirmDiscardButton}
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={discard}
-                    >
-                      Confirm discard
-                    </Button>
-                    <Button
+                      ref={discardButton}
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => askDiscard(false)}
+                      onClick={() => askDiscard(true)}
                     >
-                      Cancel
+                      Discard
                     </Button>
-                  </>
-                ) : (
-                  <Button
-                    ref={discardButton}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => askDiscard(true)}
-                  >
-                    Discard
-                  </Button>
-                ))}
-            </div>
+                  ))}
+              </div>
+            </StickyActionBar>
           </form>
         </CardContent>
       </Card>
