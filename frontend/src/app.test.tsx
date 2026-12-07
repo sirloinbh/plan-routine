@@ -201,6 +201,15 @@ test('the main menu lists the pages in the Do, Plan, Review order (#409)', () =>
     'Level',
     'Settings',
   ]);
+  // The sidebar has the three group headings (#409).
+  for (const [heading, first] of [
+    ['Do', 'Today'],
+    ['Plan', 'Plans'],
+    ['Review', 'Records'],
+  ] as const) {
+    const group = within(menu).getByRole('group', { name: heading });
+    expect(within(group).getAllByRole('link')[0]).toHaveTextContent(first);
+  }
 });
 
 test('four tabs stay at the bottom and More opens every page under Do, Plan and Review, two taps away (#409)', async () => {

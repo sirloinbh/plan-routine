@@ -16,7 +16,7 @@ import { type NavGroup, navOrder, tabItems } from './nav-order';
 
 // #409 The 13 pages in three groups: Do (the day), Plan and Review. On a phone four tabs stay at the bottom (Today,
 // Weekly, 12-week, Records) and "More" opens a bottom sheet with every page under its group, so any page is two taps
-// away. The sidebar keeps the kit's flat list, in group order; its group headings need a kit change.
+// away. The sidebar shows the same Do, Plan and Review headings (the kit NavItem `group`, design-system 1.7.0).
 
 function SheetLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
   const active = useNavActive(item);
