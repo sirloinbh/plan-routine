@@ -75,10 +75,10 @@ test(
         await assert.rejects(renameRoutine(pool, first.id, 'Gone'), { status: 404 });
 
         // Restore (#413): back at the end of its group, once; a routine that is not archived is a 404.
-        const third = await insertRoutine(pool, base('Data three'));
-        ids.push(third.id);
+        const last = await insertRoutine(pool, base('Data last'));
+        ids.push(last.id);
         const restored = await restoreRoutine(pool, first.id);
-        assert.ok(restored.sortOrder > third.sortOrder);
+        assert.ok(restored.sortOrder > last.sortOrder);
         const back = await listRoutines(pool, 'daily');
         assert.ok(back.some((row: { id: number }) => row.id === first.id));
         await assert.rejects(restoreRoutine(pool, first.id), { status: 404 });
