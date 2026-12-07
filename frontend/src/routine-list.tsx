@@ -1,5 +1,6 @@
 import { SortableList } from './components/sortable/sortable';
 import { ToggleChips } from './components/toggle-chips/toggle-chips';
+import { SwipeToDelete } from './components/touch-actions/swipe-to-delete';
 import { Button } from './components/ui/button';
 import { Combobox } from './components/ui/combobox';
 import { Input } from './components/ui/input';
@@ -70,6 +71,10 @@ function TimesPerWeek({
   );
 }
 
+// A phone or tablet: the primary pointer is a finger, so rows swipe instead of showing an Archive button.
+const onTouchScreen = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
 /** The routine screens' own message state shown through the shared Notice (#1460). */
 export function RoutineNotices({ notice }: { notice: RoutineNotice }) {
   return (
@@ -96,8 +101,17 @@ export function RoutineItems({
   routines: Routine[];
   draftKey: string;
 }) {
-  const { editing, confirmArchive, busy, projects } = list;
+  const { editing, busy, projects } = list;
+  const touch = onTouchScreen();
   const units = unitChoices(list);
+  const archive = (routine: Routine, index: number) =>
+    void list.archive(
+      routine,
+      [routines[index + 1], routines[index - 1]].flatMap((neighbour) =>
+        neighbour ? [neighbour.id] : [],
+      ),
+      draftKey,
+    );
   return (
     // #413 Drag a routine by its grip, or move it with the keyboard from the grip; Up and Down stay as buttons. A drop is
     // one request with the new place (the server numbers the group again).
@@ -112,7 +126,7 @@ export function RoutineItems({
       }}
       renderItem={(routine) => {
         const index = routines.findIndex((item) => item.id === routine.id);
-        return (
+        const row = (
           <div className="flex flex-wrap items-center gap-2 py-1">
             {editing?.id === routine.id ? (
               <form
@@ -184,7 +198,6 @@ export function RoutineItems({
                     data-focus-key={`edit-${routine.id}`}
                     disabled={busy}
                     onClick={() => {
-                      list.setConfirmArchive(null);
                       list.setAmountEditing(null);
                       list.setScheduleEditing(null);
                       list.setEditing({ id: routine.id, name: routine.name });
@@ -219,37 +232,18 @@ export function RoutineItems({
                       Schedule
                     </Button>
                   )}
-                  {confirmArchive === routine.id ? (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      aria-label={`Confirm archiving ${routine.name}`}
-                      disabled={busy}
-                      onClick={() =>
-                        void list.archive(
-                          routine,
-                          [routines[index + 1], routines[index - 1]].flatMap((neighbour) =>
-                            neighbour ? [neighbour.id] : [],
-                          ),
-                          draftKey,
-                        )
-                      }
-                    >
-                      {list.pending === `archive:${routine.id}` && (
-                        <Spinner size="sm" label="Working" />
-                      )}
-                      Confirm archive
-                    </Button>
-                  ) : (
+                  {!touch && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       aria-label={`Archive ${routine.name}`}
                       disabled={busy}
-                      onClick={() => list.setConfirmArchive(routine.id)}
+                      onClick={() => archive(routine, index)}
                     >
+                      {list.pending === `archive:${routine.id}` && (
+                        <Spinner size="sm" label="Working" />
+                      )}
                       Archive
                     </Button>
                   )}
@@ -395,6 +389,18 @@ export function RoutineItems({
               </>
             )}
           </div>
+        );
+        // #413 On a phone the row swipes open to Archive; the toast that follows can undo it.
+        return touch && editing?.id !== routine.id ? (
+          <SwipeToDelete
+            deleteLabel="Archive"
+            itemLabel={routine.name}
+            onDelete={() => archive(routine, index)}
+          >
+            {row}
+          </SwipeToDelete>
+        ) : (
+          row
         );
       }}
     />

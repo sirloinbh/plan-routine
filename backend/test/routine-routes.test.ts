@@ -98,6 +98,23 @@ test('archiving a missing routine is an English 404', async () => {
   });
 });
 
+test('restoring puts an archived routine back, and a missing or active one is an English 404 (#413)', async () => {
+  const { pool, queries } = scriptedPool({ rows: [wake] }, { rows: [] });
+  await withApi(pool, async (call) => {
+    const restored = await call('/api/routines/1/restore', { method: 'POST' });
+    assert.equal(restored.status, 200);
+    assert.deepEqual(restored.data['routine'], wake);
+    const again = await call('/api/routines/1/restore', { method: 'POST' });
+    assert.equal(again.status, 404);
+    assert.equal(again.data['error'], 'Routine not found');
+    const badId = await call('/api/routines/abc/restore', { method: 'POST' });
+    assert.equal(badId.status, 400);
+  });
+  assert.equal(queries.length, 2);
+  assert.match(must(queries[0]).sql, /archived_at IS NOT NULL/);
+  assert.deepEqual(must(queries[0]).params, [1]);
+});
+
 test('bad ids, directions and cadences are English 400s', async () => {
   const { pool, queries } = scriptedPool();
   await withApi(pool, async (call) => {

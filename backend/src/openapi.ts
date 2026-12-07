@@ -317,6 +317,11 @@ export const operations: Record<string, Operation> = {
     summary: 'Archive a routine: it leaves the lists but its past checks stay',
     status: [200, 400, 404],
   },
+  'POST /api/routines/:id/restore': {
+    summary:
+      'Restore an archived routine (undo of archive): it returns at the end of its group and its past checks count again. 404 when it is missing or not archived',
+    status: [200, 400, 404],
+  },
   // #392: the Level menu routes come with the central module (project-standards#1268).
   ...levelOperations,
 };

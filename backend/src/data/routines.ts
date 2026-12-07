@@ -233,6 +233,22 @@ export async function archiveRoutine(db: Db, id: number) {
   return rows[0];
 }
 
+// Brings an archived routine back (#413 undo of the archive). It goes to the end of its group, so the order of the
+// routines that stayed is not touched; its past checks were kept, so they count again. 404 when it is missing or not
+// archived, so a second restore changes nothing.
+export async function restoreRoutine(db: Db, id: number) {
+  const { rows } = await db.query(
+    `UPDATE routines SET archived_at = NULL, updated_at = now(),
+       sort_order = (SELECT COALESCE(MAX(o.sort_order) + 1, 0) FROM routines o
+                     WHERE o.cadence = routines.cadence AND o.category IS NOT DISTINCT FROM routines.category
+                       AND o.archived_at IS NULL)
+     WHERE id = $1 AND archived_at IS NOT NULL RETURNING ${routineColumns}`,
+    [id],
+  );
+  if (!rows[0]) throw new HttpError(404, routineNotFound);
+  return rows[0];
+}
+
 export const anchorSettingKey = 'routine_anchor_date';
 
 const dateValue = /^\d{4}-\d{2}-\d{2}$/;
