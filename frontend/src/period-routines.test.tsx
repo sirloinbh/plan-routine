@@ -406,13 +406,12 @@ test('adding a routine sends no category and it appears in both lists', async ()
   expect(within(manage).getByRole('textbox', { name: 'New weekly routine name' })).toHaveValue('');
 });
 
-test('archiving after confirmation removes it from the checklist too', async () => {
+test('archiving removes it from the checklist too', async () => {
   const api = weeklyApi(seed);
   render(<WeeklyRoutines />);
   await box('Clean');
   fireEvent.click(await screen.findByRole('button', { name: 'Archive Clean' }));
   expect(screen.getByRole('checkbox', { name: 'Clean' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm archiving Clean' }));
   await flush();
   expect(api.writes.at(-1)?.path).toBe('/api/routines/2/archive');
   expect(screen.queryByRole('checkbox', { name: 'Clean' })).not.toBeInTheDocument();

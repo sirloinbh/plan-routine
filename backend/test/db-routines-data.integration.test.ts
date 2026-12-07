@@ -8,6 +8,7 @@ import {
   moveRoutine,
   type NewRoutine,
   renameRoutine,
+  restoreRoutine,
 } from '../src/data/routines.js';
 import { anchorSettingKey } from '../src/routines.js';
 import { inTransaction } from '../src/transaction.js';
@@ -72,6 +73,15 @@ test(
         const left = await listRoutines(pool, 'daily');
         assert.ok(!left.some((row: { id: number }) => row.id === first.id));
         await assert.rejects(renameRoutine(pool, first.id, 'Gone'), { status: 404 });
+
+        // Restore (#413): back at the end of its group, once; a routine that is not archived is a 404.
+        const last = await insertRoutine(pool, base('Data last'));
+        ids.push(last.id);
+        const restored = await restoreRoutine(pool, first.id);
+        assert.ok(restored.sortOrder > last.sortOrder);
+        const back = await listRoutines(pool, 'daily');
+        assert.ok(back.some((row: { id: number }) => row.id === first.id));
+        await assert.rejects(restoreRoutine(pool, first.id), { status: 404 });
       } finally {
         if (ids.length) await pool.query('DELETE FROM routines WHERE id = ANY($1)', [ids]);
       }

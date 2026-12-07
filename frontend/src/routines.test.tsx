@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { toast } from 'sonner';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { Toaster } from './components/ui/sonner';
 import { WeeklyRoutines } from './period-routines';
 import { groupByCategory } from './routine-groups';
 import { DailyRoutines, type Routine } from './routines';
@@ -23,6 +25,8 @@ type Seed = {
 function routineApi(seed: Seed[] = []) {
   let routines: Routine[] = seed.map((r, i) => ({ cadence: 'daily', ...r, sortOrder: i + 1 }));
   let nextId = 100;
+  // Archived routines, so a restore (#413) can bring one back at the end of its group.
+  let archived: Routine[] = [];
   const writes: { method: string; path: string; body?: unknown }[] = [];
   const reply = (status: number, body: unknown) =>
     Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -50,7 +54,7 @@ function routineApi(seed: Seed[] = []) {
         return unexpectedRequest(method, url);
       }
       const knownWrite =
-        (method === 'POST' && /^\/api\/routines(\/\d+\/(move|archive))?$/.test(path)) ||
+        (method === 'POST' && /^\/api\/routines(\/\d+\/(move|archive|restore))?$/.test(path)) ||
         (method === 'PATCH' && /^\/api\/routines\/\d+$/.test(path)) ||
         (method === 'PUT' && /^\/api\/routines\/\d+\/(amount|schedule)$/.test(path));
       if (!knownWrite) return unexpectedRequest(method, url);
@@ -64,6 +68,14 @@ function routineApi(seed: Seed[] = []) {
         const sortOrder = routines.filter((r) => r.category === body.category).length + 1;
         routines = [...routines, { ...body, id: nextId++, sortOrder }];
         return reply(201, {});
+      }
+      if (path.endsWith('/restore')) {
+        const back = archived.find((r) => r.id === id);
+        if (!back) return notFound();
+        archived = archived.filter((r) => r !== back);
+        back.sortOrder = Math.max(0, ...routines.map((r) => r.sortOrder)) + 1;
+        routines = [...routines, back];
+        return reply(200, {});
       }
       if (!found) return notFound();
       if (path.endsWith('/schedule')) {
@@ -94,6 +106,7 @@ function routineApi(seed: Seed[] = []) {
       if (path.endsWith('/archive')) {
         if (found.name === 'Archive fails') return reply(500, { error: 'A server error occurred' });
         routines = routines.filter((r) => r !== found);
+        archived = [...archived, found];
         return reply(200, {});
       }
       if (body.name === 'Duplicate')
@@ -247,10 +260,7 @@ test('routines can be reordered, renamed and archived after confirmation', async
     body: { name: 'Wake at 6:30' },
   });
 
-  // The first press only asks for confirmation; nothing is archived yet.
   fireEvent.click(screen.getByRole('button', { name: 'Archive Drink water' }));
-  expect(api.writes.at(-1)?.method).toBe('PATCH');
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm archiving Drink water' }));
   await waitFor(() => expect(names('Wake-up')).toEqual(['Wake at 6:30']));
   expect(api.writes.at(-1)).toEqual({
     method: 'POST',
@@ -346,12 +356,50 @@ test('moving a routine that has gone moves focus to the add field', async () => 
   );
 });
 
+// The toast of an archive is module-global, so it must not leak into the next test.
+afterEach(() => toast.dismiss());
+
+test('Undo on the archive toast restores the routine at the end of its group (#413)', async () => {
+  const api = routineApi([...twoRoutines, { id: 3, name: 'Stretch', category: 'wake' }]);
+  render(
+    <>
+      <Toaster />
+      <DailyRoutines />
+    </>,
+  );
+  await screen.findByText('Stretch');
+  fireEvent.click(button('Archive Wake at 6'));
+  await waitFor(() => expect(screen.queryByText('Wake at 6')).not.toBeInTheDocument());
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(names('Wake-up')).toEqual(['Drink water', 'Stretch', 'Wake at 6']));
+  expect(api.writes.at(-1)).toEqual({
+    method: 'POST',
+    path: '/api/routines/1/restore',
+    body: undefined,
+  });
+});
+
+test('on a touch screen a row swipes open to Archive instead of showing a button (#413)', async () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({ matches: query === '(pointer: coarse)' })),
+  );
+  const api = routineApi([...twoRoutines]);
+  render(<DailyRoutines />);
+  await screen.findByText('Wake at 6');
+  // One Archive control per row, and it is the swipe action.
+  expect(screen.getAllByRole('button', { name: 'Archive Wake at 6' })).toHaveLength(1);
+  expect(document.querySelectorAll('[data-slot="swipe-to-delete"]')).toHaveLength(2);
+  fireEvent.click(button('Archive Wake at 6'));
+  await waitFor(() => expect(screen.queryByText('Wake at 6')).not.toBeInTheDocument());
+  expect(api.writes.at(-1)?.path).toBe('/api/routines/1/archive');
+});
+
 test('an archive that fails stays on its own row', async () => {
   routineApi([{ id: 1, name: 'Archive fails', category: 'wake' }, must(twoRoutines[1])]);
   render(<DailyRoutines />);
   await screen.findByText('Archive fails');
   fireEvent.click(button('Archive Archive fails'));
-  fireEvent.click(button('Confirm archiving Archive fails'));
   await findLive('alert');
   await waitFor(() => expect(button('Rename Archive fails')).toHaveFocus());
 });
@@ -382,11 +430,9 @@ test('archiving moves focus to the next routine, then the previous one', async (
   render(<DailyRoutines />);
   await screen.findByText('Stretch');
   fireEvent.click(button('Archive Drink water'));
-  fireEvent.click(button('Confirm archiving Drink water'));
   await waitFor(() => expect(button('Rename Stretch')).toHaveFocus());
 
   fireEvent.click(button('Archive Stretch'));
-  fireEvent.click(button('Confirm archiving Stretch'));
   await waitFor(() => expect(button('Rename Wake at 6')).toHaveFocus());
 });
 
@@ -395,7 +441,6 @@ test('archiving the last routine of a group moves focus to the add field', async
   render(<DailyRoutines />);
   await screen.findByText('Wake at 6');
   fireEvent.click(button('Archive Wake at 6'));
-  fireEvent.click(button('Confirm archiving Wake at 6'));
   await waitFor(() =>
     expect(screen.getByRole('textbox', { name: 'New wake-up routine name' })).toHaveFocus(),
   );
@@ -465,7 +510,6 @@ test('on a touch screen no field takes focus, so no keyboard pops up unasked', a
   render(<DailyRoutines />);
   await screen.findByText('Wake at 6');
   fireEvent.click(button('Archive Wake at 6'));
-  fireEvent.click(button('Confirm archiving Wake at 6'));
   await waitFor(() => expect(screen.queryByText('Wake at 6')).not.toBeInTheDocument());
   await flush();
   expect(screen.getByRole('textbox', { name: 'New wake-up routine name' })).not.toHaveFocus();
@@ -594,10 +638,9 @@ test('moving a routine spins nothing, and an archive spins only its own row', as
 
   const again = holdWrites();
   fireEvent.click(button('Archive Wake at 6'));
-  fireEvent.click(button('Confirm archiving Wake at 6'));
   await flush();
   expect(
-    within(button('Confirm archiving Wake at 6')).getByRole('status', { name: 'Working' }),
+    within(button('Archive Wake at 6')).getByRole('status', { name: 'Working' }),
   ).toBeInTheDocument();
   expect(screen.getAllByRole('status', { name: /ing/ })).toHaveLength(1);
   again();

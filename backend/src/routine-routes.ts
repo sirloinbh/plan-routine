@@ -11,6 +11,7 @@ import {
   mergeWeeklyChecks,
   moveRoutine,
   renameRoutine,
+  restoreRoutine,
   routineColumns,
   routineNotFound,
   setRoutineProjectLink,
@@ -202,6 +203,12 @@ export function routineRoutes(pool: Pool, today: () => string) {
   router.post('/:id/archive', async (req, res) => {
     const { id } = idParam.parse(req.params);
     res.json({ routine: await archiveRoutine(pool, id) });
+  });
+
+  // Undo of the archive: the routine comes back at the end of its group.
+  router.post('/:id/restore', async (req, res) => {
+    const { id } = idParam.parse(req.params);
+    res.json({ routine: await restoreRoutine(pool, id) });
   });
 
   return router;

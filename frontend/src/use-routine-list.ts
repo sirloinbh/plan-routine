@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 
+import { toastWithUndo } from './components/toasts/toasts';
 import { useFocusRequest } from './focus-moves';
 import { useCreateKey } from './lib/create-key';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
@@ -54,7 +55,6 @@ export function useRoutineList(cadence: string) {
     weekdays: number[];
     timesPerWeek: number | null;
   } | null>(null);
-  const [confirmArchive, setConfirmArchive] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   // Which button started the change: busy disables them all, only this one shows it is working.
   const [pending, setPending] = useState<string | null>(null);
@@ -230,6 +230,15 @@ export function useRoutineList(cadence: string) {
       `Moved the routine '${routine.name}' to place ${position + 1}`,
     );
 
+  // Undo of an archive: the routine returns at the end of its group with its past records.
+  const restore = async (routine: Routine) => {
+    const ok = await run(
+      () => write.mutateAsync({ path: `/api/routines/${routine.id}/restore`, method: 'POST' }),
+      `Restored the routine '${routine.name}'`,
+    );
+    if (ok) requestFocus([focusKeys.edit(routine.id)]);
+  };
+
   // `neighbours` are the next places to land, because the routine's own row is about to go.
   const archive = async (routine: Routine, neighbours: number[], draftKey: string) => {
     const ok = await run(
@@ -237,13 +246,19 @@ export function useRoutineList(cadence: string) {
       `Archived the routine '${routine.name}'. Past records are kept`,
       `archive:${routine.id}`,
     );
+    // The archive is one press; the way back is this toast (#413), as the server can restore it.
+    if (ok) {
+      toastWithUndo({
+        message: `Archived '${routine.name}'`,
+        onUndo: () => void restore(routine),
+      });
+    }
     // If it failed the row is still there, so stay on it.
     requestFocus([
       ...(ok ? [] : [focusKeys.edit(routine.id)]),
       ...neighbours.map(focusKeys.edit),
       focusKeys.add(draftKey),
     ]);
-    setConfirmArchive(null);
   };
 
   const setSchedule = (draftKey: string, schedule: Schedule) =>
@@ -252,7 +267,6 @@ export function useRoutineList(cadence: string) {
     setDrafts((current) => ({ ...current, [draftKey]: value }));
 
   const startAmountEditing = (routine: Routine) => {
-    setConfirmArchive(null);
     setEditing(null);
     setAmountEditing({
       id: routine.id,
@@ -262,7 +276,6 @@ export function useRoutineList(cadence: string) {
   };
 
   const startScheduleEditing = (routine: Routine) => {
-    setConfirmArchive(null);
     setEditing(null);
     setAmountEditing(null);
     setScheduleEditing({
@@ -353,7 +366,6 @@ export function useRoutineList(cadence: string) {
     schedules,
     setSchedule,
     editing,
-    confirmArchive,
     busy,
     notice,
     add,
@@ -364,7 +376,6 @@ export function useRoutineList(cadence: string) {
     setDraft,
     setEditing,
     cancelEditing,
-    setConfirmArchive,
   };
 }
 
