@@ -36,6 +36,10 @@ export const operations: Record<string, Operation> = {
     public: true,
   },
   'GET /api/me': { summary: 'Get the signed-in user', status: [200, 401, 503] },
+  'GET /api/me/summary': {
+    summary: 'Count the signed-in user’s records for the account center',
+    status: [200, 401, 503],
+  },
   'GET /api/periods': {
     summary: 'Get the daily, weekly, four-week and twelve-week periods that hold a date',
     query: periodsQuery,

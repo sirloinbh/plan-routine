@@ -36,6 +36,7 @@ const server = createApp(pool, {
   auth,
   access,
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
+  meSummaryToken: process.env['ME_SUMMARY_TOKEN'],
   vapid,
   sendPush: send,
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
