@@ -60,7 +60,7 @@ export async function saveDiaryEntry(db: Db, date: string, input: DiaryDay) {
   const { rows } = await db.query(
     `INSERT INTO diary_entries (entry_date, body, good_note, regret_note, tomorrow_note, mood, energy)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (entry_date) DO UPDATE SET
+     ON CONFLICT (user_id, entry_date) DO UPDATE SET
        body = EXCLUDED.body,
        good_note = EXCLUDED.good_note,
        regret_note = EXCLUDED.regret_note,

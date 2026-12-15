@@ -21,7 +21,7 @@ export async function readSettingRows(db: Db, keys: string[]) {
 export async function writeReminderRows(db: Db, on: boolean, time: string) {
   await db.query(
     `INSERT INTO app_settings (key, value) VALUES ($1, $2), ($3, $4)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+     ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [reminderOnKey, String(on), reminderTimeKey, time],
   );
 }
@@ -45,7 +45,7 @@ export async function upsertSubscription(
      SELECT $1, $2, $3
      WHERE EXISTS (SELECT 1 FROM push_subscriptions WHERE endpoint = $1)
         OR (SELECT count(*) FROM push_subscriptions) < $4
-     ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, updated_at = now()`,
+     ON CONFLICT (user_id, endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, updated_at = now()`,
     [input.endpoint, input.p256dh, input.auth, limit],
   );
   return rowCount !== 0;
@@ -82,7 +82,7 @@ export async function lastSentDay(db: Db) {
 export async function claimDay(db: Db, today: string) {
   const claimed = await db.query(
     `INSERT INTO app_settings (key, value) VALUES ($1, $2)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+     ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
      WHERE app_settings.value <> EXCLUDED.value
      RETURNING value`,
     [lastSentKey, today],
