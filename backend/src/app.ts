@@ -23,6 +23,7 @@ import { setInt8Parser } from './standard/db.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
+import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { SendPush, VapidConfig } from './standard/web-push.js';
@@ -45,6 +46,8 @@ export function createApp(
     // Who may use the API while the database does not keep users apart (#399); see user-scope.ts. Unset: everyone.
     access?: Access | undefined;
     toolsPublicKey?: string | undefined;
+    // The token shared-auth sends to read a user's summary (#1600). None: only the signed-in route exists.
+    meSummaryToken?: string | undefined;
     /** The VAPID keys of Web Push (#308); without them the reminder endpoints answer "not set up". */
     vapid?: VapidConfig | undefined;
     /** Sends one push (#323 test button); set together with `vapid`. */
@@ -98,6 +101,20 @@ export function createApp(
   app.use('/api/weekly-review', weeklyReviewRoutes(pool, today));
   // #392: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
+  // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
+  registerMeSummary(app, {
+    app: 'plan-routine',
+    pool,
+    tables: [
+      ['routines', 'updated_at'],
+      ['diary_entries', 'updated_at'],
+      ['project_links', 'created_at'],
+      ['weekly_reviews', 'updated_at'],
+      ['plans', 'updated_at'],
+      ['mandalarts', 'updated_at'],
+    ],
+    serviceToken: options.meSummaryToken,
+  });
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'plan-routine',
