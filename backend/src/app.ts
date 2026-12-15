@@ -27,6 +27,7 @@ import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { SendPush, VapidConfig } from './standard/web-push.js';
 import { statsRoutes } from './stats-routes.js';
+import { scopedPool, userScope } from './user-scope.js';
 import { weeklyReviewRoutes } from './weekly-review-routes.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
@@ -37,7 +38,7 @@ setInt8Parser(types);
 export const periodsQuery = z.object({ date: calendarDate.optional() });
 
 export function createApp(
-  pool: Pool,
+  basePool: Pool,
   options: {
     today?: (() => string) | undefined;
     auth?: express.RequestHandler | undefined;
@@ -48,6 +49,9 @@ export function createApp(
     sendPush?: SendPush | undefined;
   } = {},
 ) {
+  // With the sign-in on, every request's queries run as the signed-in user (#399). Jobs started outside the app
+  // and a local run without sign-in use the plain pool.
+  const pool = options.auth ? scopedPool(basePool) : basePool;
   const today = options.today ?? (() => serviceDate());
   const app = express();
   app.disable('x-powered-by');
@@ -55,7 +59,10 @@ export function createApp(
   app.use(requestLog);
   apiRateLimit(app);
   // #126: the shared sign-in guards every /api route except /api/health, before any route registers.
-  if (options.auth) app.use('/api', options.auth);
+  if (options.auth) {
+    app.use('/api', options.auth);
+    app.use('/api', userScope());
+  }
   app.get('/api/me', meHandler);
   // A restore carries a whole export, so it has its own larger limit and is mounted before the 256kb parser.
   app.use('/api/export/import', exportImportRoute(pool));
