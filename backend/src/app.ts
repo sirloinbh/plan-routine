@@ -27,7 +27,7 @@ import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { SendPush, VapidConfig } from './standard/web-push.js';
 import { statsRoutes } from './stats-routes.js';
-import { type Access, scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 import { weeklyReviewRoutes } from './weekly-review-routes.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
@@ -101,7 +101,8 @@ export function createApp(
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'plan-routine',
-    tools,
+    // With the sign-in on, a tool call runs as the user its signed token names (#399).
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
