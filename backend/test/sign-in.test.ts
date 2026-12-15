@@ -21,7 +21,8 @@ async function withApi(run: (base: string, sessionChecks: () => number) => Promi
       return { ok: true, status: 200, json: async () => (ok ? { user } : null) };
     },
   });
-  const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  const client = { query: async () => ({ rows: [] }), release: () => undefined };
+  const pool = { query: client.query, connect: async () => client } as unknown as Pool;
   const server = createApp(pool, { auth }).listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();
