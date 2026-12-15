@@ -50,7 +50,7 @@ export async function findReviewNotes(db: Db, week: string) {
 export async function saveReviewNotes(db: Db, week: string, notes: ReviewNotes) {
   const { rows } = await db.query<ReviewNotes>(
     `INSERT INTO weekly_reviews (week_start, went_well, to_change) VALUES ($1, $2, $3)
-     ON CONFLICT (week_start) DO UPDATE
+     ON CONFLICT (user_id, week_start) DO UPDATE
      SET went_well = EXCLUDED.went_well, to_change = EXCLUDED.to_change, updated_at = now()
      RETURNING ${noteColumns}`,
     [week, notes.wentWell, notes.toChange],

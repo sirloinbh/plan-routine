@@ -27,7 +27,7 @@ import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { SendPush, VapidConfig } from './standard/web-push.js';
 import { statsRoutes } from './stats-routes.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, userScope } from './user-scope.js';
 import { weeklyReviewRoutes } from './weekly-review-routes.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
@@ -42,6 +42,8 @@ export function createApp(
   options: {
     today?: (() => string) | undefined;
     auth?: express.RequestHandler | undefined;
+    // Who may use the API while the database does not keep users apart (#399); see user-scope.ts. Unset: everyone.
+    access?: Access | undefined;
     toolsPublicKey?: string | undefined;
     /** The VAPID keys of Web Push (#308); without them the reminder endpoints answer "not set up". */
     vapid?: VapidConfig | undefined;
@@ -61,7 +63,7 @@ export function createApp(
   // #126: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
     app.use('/api', options.auth);
-    app.use('/api', userScope());
+    app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
   // A restore carries a whole export, so it has its own larger limit and is mounted before the 256kb parser.

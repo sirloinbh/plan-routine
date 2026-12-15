@@ -91,7 +91,7 @@ test('saving trims the text, treats blank notes as none and upserts by date', as
     },
     { today },
   );
-  assert.match(must(queries[0]).sql, /ON CONFLICT \(entry_date\) DO UPDATE/);
+  assert.match(must(queries[0]).sql, /ON CONFLICT \(user_id, entry_date\) DO UPDATE/);
   assert.deepEqual(must(queries[0]).params, [
     '2026-10-22',
     'Had a good day',

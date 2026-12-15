@@ -45,7 +45,7 @@ export type NewRoutine = {
 export async function insertRoutine(db: Db, input: NewRoutine) {
   const { rows } = await db.query(
     `WITH first_use AS (
-       INSERT INTO app_settings (key, value) VALUES ($4, $5) ON CONFLICT (key) DO NOTHING
+       INSERT INTO app_settings (key, value) VALUES ($4, $5) ON CONFLICT (user_id, key) DO NOTHING
      )
      INSERT INTO routines (name, cadence, category, weekdays, times_per_week, unit, target_amount, sort_order)
      SELECT $1, $2::text, $3::text, $6::smallint[], $7::smallint, $8::text, $9::double precision, COALESCE(MAX(sort_order) + 1, 0) FROM routines
@@ -270,7 +270,7 @@ export async function routineAnchorDate(db: Db, today: string) {
   if (existing.rows[0]) return storedDate(existing.rows[0].value);
   const { rows } = await db.query<{ value: string }>(
     `INSERT INTO app_settings (key, value) VALUES ($1, $2)
-     ON CONFLICT (key) DO UPDATE SET value = app_settings.value
+     ON CONFLICT (user_id, key) DO UPDATE SET value = app_settings.value
      RETURNING value`,
     [anchorSettingKey, today],
   );
