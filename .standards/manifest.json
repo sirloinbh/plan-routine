@@ -1,5 +1,5 @@
 {
-  "centralSha": "20a5d64ba3a6f9292678f58f9651cf3427e2832b",
+  "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -451,12 +451,12 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "4a7143381dfadd2c2d310825a953041214d75a5ee87db371f6ebb30c99663a2b",
+      "sha256": "38b639bcfe6de1a2d9b68b9e281c4e8c248588570bbdfc66517911b7efe92ce4",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
       "mode": "full",
-      "sha256": "f725e7d1e936b2a0d545d38aaa6a14a3fa3fc44a2739c1330766849e50109a16",
+      "sha256": "cc7125b681c47d47d1ae7624413e38d7f76339afe41934f975c870c68002b4e3",
       "source": "templates/deploy/deploy/autodeploy.timer.tmpl"
     },
     "deploy/backup.service": {
@@ -2440,7 +2440,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "3c68ecbe93271be44a2798f8796658a35dc988768b12d20b1c8c1de68e66ac41",
+      "sha256": "47460bf3e7d9675fb6b0a36a0dcac1fe40608ffff04382179b5f29d5bf7fca31",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
