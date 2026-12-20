@@ -48,7 +48,12 @@ export function Mandalarts() {
   if (mandalarts.length === 0)
     return (
       <>
-        <EmptyState icon={<Grid2x2 />} title="No Mandalarts yet" action={newButton} />
+        <EmptyState
+          icon={<Grid2x2 />}
+          title="No Mandalarts yet"
+          description="A Mandalart breaks one goal into eight themes and eight actions each."
+          action={newButton}
+        />
         {dialog}
       </>
     );

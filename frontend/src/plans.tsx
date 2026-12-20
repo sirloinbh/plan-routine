@@ -124,7 +124,13 @@ function HorizonPlans({
           </RetryButton>
         )}
         {!data && !query.isError && <LoadingRegion label="Loading plans" />}
-        {data && data.plans.length === 0 && <EmptyState title={horizon.empty} headingLevel="h3" />}
+        {data && data.plans.length === 0 && (
+          <EmptyState
+            title={horizon.empty}
+            description="Choose the Add plan button to write the first one."
+            headingLevel="h3"
+          />
+        )}
         {data && data.plans.length > 0 && (
           <ul aria-label={`Plans: ${horizon.title}`}>
             {data.plans.map((plan) => (
