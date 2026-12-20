@@ -40,6 +40,15 @@ export const operations: Record<string, Operation> = {
     summary: 'Count the signed-in user’s records for the account center',
     status: [200, 401, 503],
   },
+  'GET /api/settings': {
+    summary:
+      "Read the signed-in user's time zone, weight unit and currency (saved: false until they save)",
+    status: [200],
+  },
+  'PUT /api/settings': {
+    summary: "Save the signed-in user's time zone, weight unit and currency",
+    status: [200, 400],
+  },
   'GET /api/periods': {
     summary: 'Get the daily, weekly, four-week and twelve-week periods that hold a date',
     query: periodsQuery,

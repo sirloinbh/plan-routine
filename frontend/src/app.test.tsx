@@ -74,6 +74,9 @@ const emptyReview = {
 };
 
 const pageData = (url: string) => {
+  // #1327: a user who has saved their settings goes straight to the app (no first-run guide).
+  if (url === '/api/settings')
+    return { settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' }, saved: true };
   if (url.startsWith('/api/stats')) return emptyStats;
   if (url.startsWith('/api/mood-stats')) return { today: '2026-10-26', weeks: [] };
   if (url.startsWith('/api/weekly-review')) return emptyReview;

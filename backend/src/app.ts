@@ -26,6 +26,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import type { SendPush, VapidConfig } from './standard/web-push.js';
 import { statsRoutes } from './stats-routes.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
@@ -99,6 +100,10 @@ export function createApp(
   app.use('/api/routines', once, routineRoutes(pool, today));
   app.use('/api/search', searchRoutes(pool));
   app.use('/api/weekly-review', weeklyReviewRoutes(pool, today));
+  // #1327: per-user time zone, weight unit and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   // #392: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
   // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
