@@ -20,6 +20,7 @@ import { routineRoutes } from './routine-routes.js';
 import { routineAnchorDate } from './routines.js';
 import { searchRoutes } from './search-routes.js';
 import { setInt8Parser } from './standard/db.js';
+import { appCommit } from './standard/health.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
@@ -74,7 +75,7 @@ export function createApp(
   app.use(express.json({ limit: '256kb' }));
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'plan-routine', today: today() });
+    res.json({ ok: true, service: 'plan-routine', today: today(), commit: appCommit() });
   });
   app.get('/api/periods', async (req, res) => {
     const { date } = periodsQuery.parse(req.query);
