@@ -3,6 +3,7 @@
 import { z } from 'zod/v4';
 
 import { type Db, listQuery, listRoutines } from './routine-routes.js';
+import { scheduleItems, scheduleRange } from './schedule-items.js';
 import { serviceDate } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
 import { todaySummary } from './today-summary.js';
@@ -22,6 +23,16 @@ export const tools = [
     run: async ({ date }, { db }: { db: Db }) => ({
       result: await todaySummary(db, date ?? serviceDate()),
     }),
+  }),
+  defineTool({
+    name: 'schedule_items',
+    description:
+      'Routines due between two Asia/Seoul dates (YYYY-MM-DD, at most 62 days), in date order: daily ones on their weekdays, the others once per period, with done or skipped. Titles are routine names; no skip reasons.',
+    input: scheduleRange,
+    access: 'read',
+    action: 'read',
+    entity: 'schedule',
+    run: async (range, { db }: { db: Db }) => ({ result: await scheduleItems(db, range) }),
   }),
   defineTool({
     name: 'list_routines',

@@ -58,6 +58,7 @@ test(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
         [
           ['today_summary', true],
+          ['schedule_items', true],
           ['list_routines', true],
         ],
       );
