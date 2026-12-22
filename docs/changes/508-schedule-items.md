@@ -20,5 +20,5 @@ project-standards#1722 (parent project-standards#1712). Contract: project-standa
 ## Checks
 
 - `node --import tsx --test test/schedule-items.test.ts`: 4 pass
-- `npm test -w backend`: 289 pass, 2 fail. The 2 are `migrate-cli.test.ts`, which cannot start the CLI on this Windows PC and also fail on `main` here; CI runs them on Linux
+- `npm test -w backend`: 289 pass, 2 fail. The 2 are `migrate-cli.test.ts`, which cannot start the CLI on this Windows PC; this PR does not touch that file or the CLI, and CI runs them on Linux
 - `npm run lint`, `npm run typecheck -w backend`, Prettier
