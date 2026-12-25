@@ -1,5 +1,5 @@
 {
-  "centralSha": "d9b05ba1b515e3e85e04b4ef010042a8eb1c72f4",
+  "centralSha": "4a522a7cbe7bcc77362a29c43e8fbacb9c188af3",
   "profile": "app",
   "project": "plan-routine",
   "files": {
@@ -150,7 +150,7 @@
     },
     ".github/workflows/dependabot-auto-merge.yml": {
       "mode": "full",
-      "sha256": "3fb11b426456003afabb0de73843f9087c4f06f9765b77d268beaaf1c7290e85",
+      "sha256": "0d4b0a2f41c355798a0a26a8fadde48abbb5190a437dfe3a23b7f508fd760216",
       "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".gitignore": {
@@ -324,6 +324,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/files.ts": {
+      "mode": "full",
+      "sha256": "9ef73f5e36b7e01584961dc5db14522b24a94eb4117767c30485095640dd7ee8",
+      "source": "templates/app/backend/src/standard/files.ts"
+    },
     "backend/src/standard/health.ts": {
       "mode": "full",
       "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
@@ -456,7 +461,7 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "38b639bcfe6de1a2d9b68b9e281c4e8c248588570bbdfc66517911b7efe92ce4",
+      "sha256": "2fde2c3048d10cbd7f2b69567019679e6520d967edc0c8b1965113d7a1228a77",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
@@ -471,7 +476,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "a3c76c4305028a4c4d699c4fbfef98a26675e18f95b0c682b8957be2dc8c629a",
+      "sha256": "784140c7888238b7041c5729c53c8a1309dd28e02713264afcba1a702dd53f3f",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
