@@ -126,6 +126,13 @@ test(
         const csv = await call('/api/export/checks.csv', { method: 'GET', headers: as('user-b') });
         assert.equal(csv.status, 200, 'the user’s own CSV export is open');
 
+        for (const path of ['/api/LEVEL', '/api/Level/setup', '/api/EXPORT']) {
+          assert.equal(
+            (await call(path, { method: 'GET', headers: as('user-b') })).status,
+            403,
+            path,
+          );
+        }
         const level = await call('/api/level', { method: 'GET', headers: as('user-b') });
         assert.equal(level.status, 403, 'the single-owner Level module is closed to other users');
       },
