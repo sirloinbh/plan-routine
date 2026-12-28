@@ -1,27 +1,15 @@
 // CSV for spreadsheets (issue #248): UTF-8 with a byte order mark so Excel reads Korean text, CRLF line
 // ends, and cells that a spreadsheet could run as a formula neutralized.
 
+import { csvCell } from './standard/files.js';
+
 const byteOrderMark = '﻿';
 
-// A cell that starts with one of these is a formula to Excel and Sheets. A leading apostrophe makes it
-// text (OWASP "CSV injection"); tab and carriage return are included because some programs trim them.
-const formulaStart = /^[=+\-@\t\r]/;
-
+// Cells are escaped by the shared helper (#513, standard/files.ts): text a spreadsheet would run as a formula
+// gets a leading apostrophe; numbers stay numbers.
 export type CsvValue = string | number | boolean | Date | null | undefined;
 
-export function csvCell(value: CsvValue) {
-  if (value === null || value === undefined) return '';
-  // Only text can be a formula: a number such as -3 stays a number.
-  const text =
-    typeof value === 'string'
-      ? formulaStart.test(value)
-        ? `'${value}`
-        : value
-      : value instanceof Date
-        ? value.toISOString()
-        : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
+export { csvCell };
 
 export function toCsv(headers: readonly string[], rows: readonly (readonly CsvValue[])[]) {
   const lines = [headers, ...rows].map((row) => row.map(csvCell).join(','));
