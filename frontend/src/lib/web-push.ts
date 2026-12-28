@@ -5,6 +5,7 @@
 //   const config = await pushConfig();                    // { enabled, publicKey }
 //   if (pushSupported() && config.enabled) await enablePush(config.publicKey);
 //   await disablePush();
+//   await disablePushEverywhere();
 
 export type PushConfig = { enabled: boolean; publicKey: string | null };
 
@@ -75,6 +76,18 @@ export async function disablePush(): Promise<void> {
   if (!subscription) return;
   await send('DELETE', '/api/push/subscription', { endpoint: subscription.endpoint });
   await subscription.unsubscribe();
+}
+
+/**
+ * "Turn off on all devices": removes every subscription of the signed-in user, this device included. With
+ * `keepThisDevice` only the other devices go.
+ */
+export async function disablePushEverywhere(options: { keepThisDevice?: boolean } = {}): Promise<void> {
+  const registration = pushSupported() ? await navigator.serviceWorker.ready : undefined;
+  const subscription = await registration?.pushManager.getSubscription();
+  const except = options.keepThisDevice ? subscription?.endpoint : undefined;
+  await send('DELETE', '/api/push/subscriptions', except ? { except } : {});
+  if (!options.keepThisDevice) await subscription?.unsubscribe();
 }
 
 /** Sends a test notification to every subscribed device. */
