@@ -77,6 +77,9 @@ function fakePool(options: {
       return { rows: [] };
     },
   } as unknown as Pool;
+  // The shared Web Push module runs its statements in a transaction on one connection.
+  const client = { query: pool.query.bind(pool), release: () => undefined };
+  Object.assign(pool, { connect: async () => client });
   return { pool, statements };
 }
 
@@ -152,6 +155,6 @@ test('a push goes to every device; gone ones are removed and other failures are 
   assert.deepEqual(result, { status: 'sent', sent: 1, removed: 1, failed: 1 });
   assert.equal(JSON.parse(must(payloads[0])).body, 'Read');
   const removal = statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'));
-  assert.deepEqual(removal?.params, ['https://push.example/gone']);
+  assert.deepEqual(removal?.params, ['local', 'https://push.example/gone']);
   assert.deepEqual(logs, ['push send failed: failed for https://push.example/broken']);
 });

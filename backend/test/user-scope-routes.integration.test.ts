@@ -57,7 +57,7 @@ test(
     });
 
     const subscription = {
-      endpoint: 'https://push.example/user-a',
+      endpoint: 'https://fcm.googleapis.com/user-a',
       keys: { p256dh: 'BPublic_key-1', auth: 'auth_key-2' },
     };
     await withApi(

@@ -75,6 +75,12 @@ export function currentUserId(): string | undefined {
   return current.getStore()?.userId;
 }
 
+/**
+ * Whose push devices the running request or job sees: its user. Without a sign-in (local runs, tests) it is 'local',
+ * the value migration 019 gives a new row there.
+ */
+export const pushUserId = (): string => currentUserId() ?? 'local';
+
 /** The id of the signed-in user (`req.user.id`), or undefined when there is no sign-in or the id is empty. */
 function userIdOf(req: Request): string | undefined {
   const user: unknown = (req as { user?: unknown }).user;

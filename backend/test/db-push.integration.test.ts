@@ -82,18 +82,18 @@ test(
         // The devices subscribe a few minutes later; the next tick sends that evening.
         await client.query(
           `INSERT INTO push_subscriptions (endpoint, p256dh, auth)
-           VALUES ('https://push.example/ok', 'p', 'a'), ('https://push.example/gone', 'p', 'a')`,
+           VALUES ('https://fcm.googleapis.com/ok', 'p', 'a'), ('https://fcm.googleapis.com/gone', 'p', 'a')`,
         );
         const result = await runReminder(pool, send, new Date('2026-11-26T12:10:00Z'));
         assert.deepEqual(result, { status: 'sent', sent: 1, removed: 1, failed: 0 });
-        assert.equal(must(sent[0]).target.endpoint, 'https://push.example/ok');
+        assert.equal(must(sent[0]).target.endpoint, 'https://fcm.googleapis.com/ok');
         const payload = JSON.parse(must(sent[0]).payload);
         assert.equal(payload.url, '/today');
         assert.match(payload.body, /Push open/);
         assert.doesNotMatch(payload.body, /Push (checked|skipped|weekday off|future)/);
         // The gone device was removed, and the same day is not handled twice.
         const left = await client.query('SELECT endpoint FROM push_subscriptions');
-        assert.deepEqual(left.rows, [{ endpoint: 'https://push.example/ok' }]);
+        assert.deepEqual(left.rows, [{ endpoint: 'https://fcm.googleapis.com/ok' }]);
         assert.deepEqual(await runReminder(pool, send, evening), { status: 'already-handled' });
         // The next day it is handled again.
         const next = await runReminder(pool, send, new Date('2026-11-27T12:05:00Z'));
@@ -120,7 +120,7 @@ test(
   () =>
     withClient(async (client, pool) => {
       const subscription = (n: number, p256dh = 'key-one') => ({
-        endpoint: `https://push.example/device-${n}`,
+        endpoint: `https://fcm.googleapis.com/device-${n}`,
         keys: { p256dh, auth: 'auth-one' },
       });
       try {
@@ -154,7 +154,7 @@ test(
             const again = await put('/api/push/subscription', subscription(3, 'key-two'));
             assert.deepEqual(again.data, { subscribed: true, subscriptionCount: 20 });
             const stored = await client.query(
-              `SELECT p256dh FROM push_subscriptions WHERE endpoint = 'https://push.example/device-3'`,
+              `SELECT p256dh FROM push_subscriptions WHERE endpoint = 'https://fcm.googleapis.com/device-3'`,
             );
             assert.equal(stored.rows[0].p256dh, 'key-two');
 
@@ -176,7 +176,7 @@ test(
         await client.query('DELETE FROM push_subscriptions');
         await client.query(
           `INSERT INTO push_subscriptions (endpoint, p256dh, auth)
-           VALUES ('https://push.example/ok', 'p', 'a'), ('https://push.example/gone', 'p', 'a')`,
+           VALUES ('https://fcm.googleapis.com/ok', 'p', 'a'), ('https://fcm.googleapis.com/gone', 'p', 'a')`,
         );
         const sent: { target: PushTarget; payload: string }[] = [];
         const sendPush = async (target: PushTarget, payload: string) => {
@@ -196,7 +196,7 @@ test(
         assert.equal(sent.length, 1);
         assert.equal(JSON.parse(must(sent[0]).payload).title, 'Test notification');
         const left = await client.query('SELECT endpoint FROM push_subscriptions');
-        assert.deepEqual(left.rows, [{ endpoint: 'https://push.example/ok' }]);
+        assert.deepEqual(left.rows, [{ endpoint: 'https://fcm.googleapis.com/ok' }]);
         const mark = await client.query(
           `SELECT 1 FROM app_settings WHERE key = 'reminder_last_sent'`,
         );

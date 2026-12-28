@@ -916,6 +916,66 @@
         }
       }
     },
+    "/api/push/subscriptions": {
+      "delete": {
+        "summary": "Unsubscribe every device of the signed-in user, or every one but `except`; answers how many were removed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushUnsubscribeAll"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Input validation failed, or the date or item is not allowed for this action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/routines/{id}/checks/{date}": {
       "delete": {
         "summary": "Uncheck a routine for the period holding a date; repeating it changes nothing. Only today and the 7 days before it can change",
@@ -4138,6 +4198,15 @@
         "required": [
           "endpoint"
         ]
+      },
+      "PushUnsubscribeAll": {
+        "type": "object",
+        "properties": {
+          "except": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        }
       },
       "Goal": {
         "type": "object",

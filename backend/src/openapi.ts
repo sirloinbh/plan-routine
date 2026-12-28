@@ -11,7 +11,12 @@ import { goalInput, reviewsInput, routineLinksInput } from './goal-routes.js';
 import { mandalartCellsInput, mandalartTitleInput } from './mandalart-routes.js';
 import { planInput, planPatchInput, planQuery } from './plan-routes.js';
 import { projectInput } from './project-link-routes.js';
-import { settingsInput, subscriptionInput, unsubscribeInput } from './push-routes.js';
+import {
+  settingsInput,
+  subscriptionInput,
+  unsubscribeAllInput,
+  unsubscribeInput,
+} from './push-routes.js';
 import { monthQuery } from './record-routes.js';
 import {
   amountInput,
@@ -223,6 +228,12 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/push/subscription': {
     summary: 'Unsubscribe a device by its endpoint; an unknown endpoint changes nothing',
     body: ['PushUnsubscribe', unsubscribeInput],
+    status: [200, 400],
+  },
+  'DELETE /api/push/subscriptions': {
+    summary:
+      'Unsubscribe every device of the signed-in user, or every one but `except`; answers how many were removed',
+    body: ['PushUnsubscribeAll', unsubscribeAllInput],
     status: [200, 400],
   },
   'POST /api/push/test': {

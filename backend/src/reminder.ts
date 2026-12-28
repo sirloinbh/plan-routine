@@ -15,8 +15,9 @@ import {
   listSubscriptions,
   type PushMessage,
   type SendPush,
-  sendToAll,
+  sendToUser,
 } from './standard/web-push.js';
+import { pushUserId } from './user-scope.js';
 
 export const defaultReminderTime = '21:00';
 export const reminderTimePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -89,12 +90,12 @@ export async function runReminder(
   // open later that evening (the reminder was turned on after its time) still gets the reminder.
   const names = await uncheckedToday(pool, today);
   if (names.length === 0) return { status: 'nothing-to-remind' };
-  const devices = await listSubscriptions(pool);
+  const devices = await listSubscriptions(pool, pushUserId());
   if (devices.length === 0) return { status: 'no-devices' };
   if (!(await claimDay(pool, today))) return { status: 'already-handled' };
   return {
     status: 'sent',
-    ...(await sendToAll(pool, send, reminderMessage(names), { log })),
+    ...(await sendToUser(pool, pushUserId(), send, reminderMessage(names), { log })),
   };
 }
 

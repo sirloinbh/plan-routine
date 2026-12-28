@@ -56,6 +56,11 @@ function pushApi(
         settings = { ...settings, subscriptionCount: Math.max(settings.subscriptionCount - 1, 0) };
         return reply(200, { subscribed: false, subscriptionCount: settings.subscriptionCount });
       }
+      if (pathname === '/api/push/subscriptions' && method === 'DELETE') {
+        const removed = settings.subscriptionCount;
+        settings = { ...settings, subscriptionCount: 0 };
+        return reply(200, { removed, subscriptionCount: 0 });
+      }
       if (pathname === '/api/push/test' && method === 'POST') return reply(test.status, test.body);
       throw new Error(`Unexpected request ${method} ${url}`);
     }),
@@ -308,4 +313,13 @@ test('the test button is only offered on a subscribed device', async () => {
   expect(
     screen.queryByRole('button', { name: 'Send a test notification' }),
   ).not.toBeInTheDocument();
+});
+
+test('notifications can be turned off on every device at once', async () => {
+  browser({ permission: 'granted', subscribed: true });
+  const api = pushApi({ subscriptionCount: 3 });
+  render(<ReminderSection />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn off on all devices' }));
+  await screen.findByText('0 devices receive reminders');
+  expect(api.calls).toContainEqual({ method: 'DELETE', path: '/api/push/subscriptions', body: {} });
 });

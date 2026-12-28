@@ -11,7 +11,7 @@ const vapid = {
   subject: 'mailto:me@example.com',
 };
 const subscription = {
-  endpoint: 'https://push.example/abc',
+  endpoint: 'https://fcm.googleapis.com/abc',
   keys: { p256dh: 'BPublic_key-1', auth: 'auth_key-2' },
   expirationTime: null,
 };
@@ -29,6 +29,9 @@ function fakePool(count = 0, insertedRows = 1) {
       };
     },
   } as unknown as Pool;
+  // The shared Web Push module runs its statements in a transaction on one connection.
+  const client = { query: pool.query.bind(pool), release: () => undefined };
+  Object.assign(pool, { connect: async () => client });
   return { pool, statements };
 }
 
@@ -111,7 +114,7 @@ test('subscribing needs the keys on the server and a valid subscription', async 
       const bodies: unknown[] = [
         { ...subscription, endpoint: 'http://push.example/abc' },
         { ...subscription, endpoint: 'not a url' },
-        { ...subscription, endpoint: `https://push.example/${'a'.repeat(2100)}` },
+        { ...subscription, endpoint: `https://fcm.googleapis.com/${'a'.repeat(2100)}` },
         { endpoint: subscription.endpoint },
         { ...subscription, keys: { p256dh: 'x y', auth: 'a' } },
         { ...subscription, keys: { p256dh: 'x' } },
@@ -147,13 +150,31 @@ test('unsubscribing removes the endpoint and repeating it is fine', async () => 
     assert.deepEqual(data, { subscribed: false, subscriptionCount: 0 });
     assert.deepEqual(
       statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'))?.params,
-      [subscription.endpoint],
+      ['local', subscription.endpoint],
     );
     assert.equal(
       (await call('/api/push/subscription', { method: 'DELETE', body: {} })).status,
       400,
     );
   });
+});
+
+test('only a push service address is stored, and all devices can be turned off at once', async () => {
+  const { pool, statements } = fakePool(0);
+  await withApi(
+    pool,
+    async (call) => {
+      const other = { ...subscription, endpoint: 'https://example.com/push' };
+      assert.equal((await call('/api/push/subscription', put(other))).status, 400);
+      const all = await call('/api/push/subscriptions', { method: 'DELETE', body: {} });
+      assert.deepEqual(all.data, { removed: 0, subscriptionCount: 0 });
+      assert.deepEqual(
+        statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'))?.params,
+        ['local', null],
+      );
+    },
+    { vapid },
+  );
 });
 
 test('the test push is refused without keys or devices', async () => {
