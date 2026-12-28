@@ -25,6 +25,7 @@ type TestResult = { sent: number; removed: number; failed: number };
 const settingsPath = '/api/push/settings';
 const keyPath = '/api/push/public-key';
 const subscriptionPath = '/api/push/subscription';
+const allSubscriptionsPath = '/api/push/subscriptions';
 const testPath = '/api/push/test';
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -183,6 +184,27 @@ export function ReminderSection() {
     }
   };
 
+  // Every device of the account, this one included: the server forgets them all, then this browser unsubscribes.
+  const turnOffEverywhere = async () => {
+    if (deviceBusy) return;
+    setDeviceBusy(true);
+    clear();
+    try {
+      await requestJson(allSubscriptionsPath, { method: 'DELETE', body: {} });
+      if (supported) {
+        const ready = await navigator.serviceWorker.getRegistration();
+        await (await ready?.pushManager.getSubscription())?.unsubscribe();
+      }
+      setEndpoint(null);
+      await settingsQuery.refetch();
+      status('Notifications are off on all devices');
+    } catch (cause) {
+      error(cause, 'Could not turn off notifications');
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
   // #323: one push to every subscribed device now, so the whole path can be checked without waiting for the evening.
   const sendTest = async () => {
     if (deviceBusy) return;
@@ -320,6 +342,16 @@ export function ReminderSection() {
               ? '1 device receives reminders'
               : `${settings.subscriptionCount} devices receive reminders`}
           </p>
+          {settings.subscriptionCount > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-busy={deviceBusy}
+              onClick={() => void turnOffEverywhere()}
+            >
+              Turn off on all devices
+            </Button>
+          )}
         </div>
       </>
     );

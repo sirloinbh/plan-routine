@@ -12,12 +12,15 @@ import {
 import { badRequest, requestBody } from './request-input.js';
 import { HttpError } from './standard/http.js';
 import {
+  isPushServiceUrl,
   listSubscriptions,
+  removeAllSubscriptions,
   removeSubscription,
   type SendPush,
-  sendToAll,
+  sendToUser,
   type VapidConfig,
 } from './standard/web-push.js';
+import { pushUserId } from './user-scope.js';
 
 export const notSetUp = 'Push reminders are not set up on the server';
 const maxSubscriptions = 20;
@@ -52,7 +55,8 @@ const key = (label: string) =>
 // The browser's PushSubscription.toJSON(); other fields (expirationTime) are ignored.
 export const subscriptionInput = z.object(
   {
-    endpoint,
+    // The server sends requests to this address, so only the browsers' push services are stored.
+    endpoint: endpoint.refine(isPushServiceUrl, 'That is not the address of a push service'),
     keys: z.object(
       { p256dh: key('The p256dh key'), auth: key('The auth key') },
       { error: 'The subscription needs keys' },
@@ -61,6 +65,7 @@ export const subscriptionInput = z.object(
   badRequest,
 );
 export const unsubscribeInput = z.object({ endpoint }, badRequest);
+export const unsubscribeAllInput = z.object({ except: endpoint.optional() }, badRequest);
 
 export function pushRoutes(pool: Pool, vapid: VapidConfig | undefined, send?: SendPush) {
   const router = Router();
@@ -108,16 +113,23 @@ export function pushRoutes(pool: Pool, vapid: VapidConfig | undefined, send?: Se
 
   router.delete('/subscription', async (req, res) => {
     const { endpoint: target } = unsubscribeInput.parse(requestBody(req.body));
-    await removeSubscription(pool, target);
+    await removeSubscription(pool, pushUserId(), target);
     res.json({ subscribed: false, subscriptionCount: await count() });
+  });
+
+  // Every device of the signed-in user, or every one but `except`.
+  router.delete('/subscriptions', async (req, res) => {
+    const { except } = unsubscribeAllInput.parse(requestBody(req.body));
+    const removed = await removeAllSubscriptions(pool, pushUserId(), except);
+    res.json({ removed, subscriptionCount: await count() });
   });
 
   // #323: one test push to every subscribed device, now. It does not touch the daily reminder state.
   router.post('/test', async (_req, res) => {
     if (!vapid || !send) throw new HttpError(409, notSetUp);
-    const devices = await listSubscriptions(pool);
+    const devices = await listSubscriptions(pool, pushUserId());
     if (devices.length === 0) throw new HttpError(409, noDevices);
-    res.json(await sendToAll(pool, send, testMessage));
+    res.json(await sendToUser(pool, pushUserId(), send, testMessage));
   });
 
   return router;
