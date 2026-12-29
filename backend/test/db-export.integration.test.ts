@@ -137,6 +137,34 @@ test(
         });
         assert.equal(wrongVersion.status, 400);
 
+        // #524: a file that names no tables, or lacks some, would empty them; it is refused and changes nothing.
+        const noTables = await call('/api/export/import', {
+          method: 'POST',
+          body: { version: 1, tables: {} },
+        });
+        assert.equal(noTables.status, 400);
+        assert.deepEqual((await call('/api/export')).data['tables'], tables);
+        const levelKey = 'restore_missing_table';
+        await client.query(
+          `INSERT INTO goal_metrics (key, label, kind) VALUES ($1, 'Restore test', 'milestone')`,
+          [levelKey],
+        );
+        try {
+          const older = Object.fromEntries(
+            Object.entries(tables).filter(([name]) => name !== 'goal_metrics'),
+          );
+          const lacking = await call('/api/export/import', {
+            method: 'POST',
+            body: { version: 1, tables: older },
+          });
+          assert.equal(lacking.status, 400);
+          assert.match(String(lacking.data['error']), /lacks these tables.*goal_metrics/);
+          const kept = await client.query('SELECT 1 FROM goal_metrics WHERE key = $1', [levelKey]);
+          assert.equal(kept.rowCount, 1);
+        } finally {
+          await client.query('DELETE FROM goal_metrics WHERE key = $1', [levelKey]);
+        }
+
         // Change the data, then restore the earlier export.
         await client.query(`DELETE FROM diary_entries`);
         await client.query(`UPDATE routines SET name = 'Changed'`);

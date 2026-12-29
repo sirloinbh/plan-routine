@@ -73,6 +73,7 @@ function insertOrder(tables: Map<string, TableInfo>) {
 /** Why the file cannot be restored, or null. Reads only the file and the schema. */
 function problem(file: z.infer<typeof backupFile>, schema: Map<string, TableInfo>) {
   if (file.version !== 1) return `Unsupported export version ${file.version}; expected 1`;
+  if (Object.keys(file.tables).length === 0) return 'The file holds no tables';
   for (const [name, rows] of Object.entries(file.tables)) {
     const table = schema.get(name);
     if (!table) return `Unknown table "${name}"`;
@@ -80,6 +81,11 @@ function problem(file: z.infer<typeof backupFile>, schema: Map<string, TableInfo
       for (const key of Object.keys(row))
         if (!table.columns.has(key)) return `Unknown column "${key}" in table "${name}"`;
   }
+  // The restore empties every table, so a table the file does not name would lose its rows unnoticed (#524). An
+  // export always names every table, empty ones as []; an older file lacks the tables later migrations added.
+  const missing = [...schema.keys()].filter((name) => !Object.hasOwn(file.tables, name));
+  if (missing.length > 0)
+    return `The file lacks these tables, and restoring it would delete their data: ${missing.join(', ')}. To restore anyway, add each one to "tables" in the file as an empty list, for example "${missing[0]}": []`;
   return null;
 }
 
