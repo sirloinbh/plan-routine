@@ -109,7 +109,8 @@ test(
   { skip: !url, timeout: 60_000 },
   () =>
     withClient(async (client, pool) => {
-      await client.query(`TRUNCATE routines, diary_entries RESTART IDENTITY CASCADE`);
+      // Audit rows other tests leave belong to their own users; a restore makes every row the caller’s (#525).
+      await client.query(`TRUNCATE routines, diary_entries, audit_log RESTART IDENTITY CASCADE`);
       const { rows } = await client.query<{ id: number }>(
         `INSERT INTO routines (name, cadence, category) VALUES ('Round trip', 'daily', 'care') RETURNING id`,
       );
