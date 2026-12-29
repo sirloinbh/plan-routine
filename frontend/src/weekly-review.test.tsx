@@ -1,6 +1,8 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render as renderUi, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
+import { createQueryClient } from './lib/query';
 import { getLive } from './test/live';
 import { render } from './test/render';
 import { WeeklyReview } from './weekly-review';
@@ -160,4 +162,86 @@ test('unsaved text of a week is kept while another week is shown, and dropped on
   fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
   await flush();
   expect(screen.getByLabelText('What to change next week')).toHaveValue('');
+});
+
+// A server that keeps this week's notes, and the app's own client, which keeps answers after the page is left (#533).
+function liveApi() {
+  const server = {
+    notes: { wentWell: null, toChange: null } as Record<'wentWell' | 'toChange', string | null>,
+    failGets: false,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      const answer = (status: number, value: unknown) =>
+        Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(value) });
+      if (init?.method === 'PUT') {
+        server.notes = JSON.parse(String(init.body)) as typeof server.notes;
+        return answer(200, { notes: server.notes });
+      }
+      if (server.failGets) return answer(400, { error: 'Not now' });
+      return answer(
+        200,
+        url.includes('week=2026-10-11') ? lastWeek : { ...thisWeek, notes: server.notes },
+      );
+    }),
+  );
+  const client = createQueryClient();
+  const open = () =>
+    renderUi(
+      <QueryClientProvider client={client}>
+        <WeeklyReview />
+      </QueryClientProvider>,
+    );
+  return { server, client, open };
+}
+const wentWell = () => screen.getByLabelText('What went well');
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+test('notes saved after moving back and forth are shown when the page is opened again', async () => {
+  const { server, open } = liveApi();
+  const page = open();
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: /Previous week/ }));
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
+  await flush();
+  type('What went well', 'Slept early');
+  fireEvent.click(screen.getByRole('button', { name: 'Save notes' }));
+  await flush();
+  page.unmount();
+  open();
+  // At once from the cache, and still after the reload.
+  expect(wentWell()).toHaveValue('Slept early');
+  await flush();
+  expect(wentWell()).toHaveValue('Slept early');
+  // Saving the untouched form keeps them.
+  fireEvent.click(screen.getByRole('button', { name: 'Save notes' }));
+  await flush();
+  expect(server.notes.wentWell).toBe('Slept early');
+});
+
+test('notes changed elsewhere reach the untouched field, and typed text stays', async () => {
+  const { server, client, open } = liveApi();
+  open();
+  await flush();
+  type('What to change next week', 'Typed here');
+  server.notes = { wentWell: 'From the phone', toChange: 'Also from the phone' };
+  await act(() => client.refetchQueries());
+  await flush();
+  expect(wentWell()).toHaveValue('From the phone');
+  expect(screen.getByLabelText('What to change next week')).toHaveValue('Typed here');
+});
+
+test('saved notes stay on screen when the reload after the save fails', async () => {
+  const { server, open } = liveApi();
+  open();
+  await flush();
+  type('What went well', 'Kept');
+  server.failGets = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Save notes' }));
+  await flush();
+  expect(server.notes.wentWell).toBe('Kept');
+  expect(wentWell()).toHaveValue('Kept');
 });

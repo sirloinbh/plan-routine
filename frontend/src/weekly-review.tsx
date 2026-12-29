@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { addDays } from './components/ui/date-fields';
 import { Notice } from './components/ui/notice';
 import { LabeledTextarea } from './labeled-textarea';
 import { formatDate } from './lib/format';
@@ -34,32 +36,36 @@ const percent = ({ checked, total }: { checked: number; total: number }) => {
   return value;
 };
 
-type Drafts = Record<string, { wentWell: string; toChange: string }>;
+// Only the notes typed in and not saved yet, per week.
+type Draft = { wentWell?: string; toChange?: string };
+type Drafts = Record<string, Draft>;
 
-// `draft` is what was typed in this week and not saved yet; the page keeps it while another week is shown.
+// The page keeps `draft` while another week is shown. A note without a draft always shows the loaded text, so a fresh
+// answer reaches an untouched form and a save cannot put an old cached note back (#533).
 function NotesForm({
   data,
   draft,
   onDraft,
 }: {
   data: ReviewData;
-  draft: Drafts[string] | undefined;
-  onDraft: (week: string, notes: Drafts[string] | null) => void;
+  draft: Draft | undefined;
+  onDraft: (week: string, notes: Draft | null) => void;
 }) {
-  const [wentWell, setWentWellText] = useState(draft?.wentWell ?? data.notes.wentWell ?? '');
-  const [toChange, setToChangeText] = useState(draft?.toChange ?? data.notes.toChange ?? '');
-  const setWentWell = (value: string) => {
-    setWentWellText(value);
-    onDraft(data.week.start, { wentWell: value, toChange });
-  };
-  const setToChange = (value: string) => {
-    setToChangeText(value);
-    onDraft(data.week.start, { wentWell, toChange: value });
-  };
+  const queryClient = useQueryClient();
+  const wentWell = draft?.wentWell ?? data.notes.wentWell ?? '';
+  const toChange = draft?.toChange ?? data.notes.toChange ?? '';
+  const edit = (change: Draft) => onDraft(data.week.start, { ...draft, ...change });
   const { notice, status, error, clear } = useNotice();
   const save = useApiMutation<{ notes: Notes }, Notes>(
     (body) => ({ path: `${path}/${data.week.start}`, method: 'PUT', body }),
-    { invalidate: [apiKey(path)] },
+    {
+      invalidate: [apiKey(path)],
+      // The reload after the save can fail; the cache still gets the saved notes, since the draft is dropped.
+      onSuccess: ({ notes }) =>
+        queryClient.setQueriesData<ReviewData>({ queryKey: apiKey(path) }, (cached) =>
+          cached?.week.start === data.week.start ? { ...cached, notes } : cached,
+        ),
+    },
   );
   const tooLong = wentWell.trim().length > noteLimit || toChange.trim().length > noteLimit;
 
@@ -89,7 +95,7 @@ function NotesForm({
         limit={noteLimit}
         readOnly={save.isPending}
         invalid={wentWell.trim().length > noteLimit}
-        onChange={setWentWell}
+        onChange={(value) => edit({ wentWell: value })}
       />
       <LabeledTextarea
         id="review-to-change"
@@ -99,7 +105,7 @@ function NotesForm({
         limit={noteLimit}
         readOnly={save.isPending}
         invalid={toChange.trim().length > noteLimit}
-        onChange={setToChange}
+        onChange={(value) => edit({ toChange: value })}
       />
       <Notice notice={notice} className="wrap-anywhere" />
       <Button type="submit" className="self-start" disabled={save.isPending || tooLong}>
@@ -110,10 +116,11 @@ function NotesForm({
 }
 
 export function WeeklyReview() {
-  // null is this week; moving back and forth asks the server for the neighbour it named.
+  // null is this week, never its date, so each week has one place in the cache (#533). Moving back and forth asks the
+  // server for the neighbour it named.
   const [week, setWeek] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
-  const keepDraft = (start: string, notes: Drafts[string] | null) =>
+  const keepDraft = (start: string, notes: Draft | null) =>
     setDrafts(({ [start]: _old, ...rest }) => (notes ? { ...rest, [start]: notes } : rest));
   const query = useApiQuery<ReviewData>(
     apiKey(path, week ?? 'current'),
@@ -136,6 +143,8 @@ export function WeeklyReview() {
     );
 
   const range = `${formatDate(data.week.start)} – ${formatDate(data.week.end)}`;
+  // Weeks after this one are never offered, so the next week is this week once it has started within the last 7 days.
+  const nextIsThisWeek = data.nextWeek !== null && data.today < addDays(data.nextWeek, 7);
   return (
     <div className="flex flex-col gap-6">
       {query.isError && <Notice notice={{ kind: 'error', text: errorText(query.error) }} />}
@@ -152,7 +161,7 @@ export function WeeklyReview() {
           variant="outline"
           size="sm"
           disabled={!data.nextWeek}
-          onClick={() => setWeek(data.nextWeek)}
+          onClick={() => setWeek(nextIsThisWeek ? null : data.nextWeek)}
         >
           Next week <NextIcon aria-hidden />
         </Button>
