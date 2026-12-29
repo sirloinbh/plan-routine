@@ -1,3 +1,4 @@
+import { seed } from './seed';
 import { expect, test } from './support/overflow';
 
 // #398 (project-standards#1314): every menu page fits the screen width, so none scrolls sideways on a phone.
@@ -20,6 +21,11 @@ const pages = [
   '/settings',
 ];
 
+let mandalartPath = '';
+test.beforeAll(async ({ request }) => {
+  ({ mandalartPath } = await seed(request));
+});
+
 for (const path of pages) {
   test(`${path} fits the screen width`, async ({ page }) => {
     await page.goto(path);
@@ -27,3 +33,9 @@ for (const path of pages) {
     await page.waitForLoadState('networkidle');
   });
 }
+
+test('one Mandalart fits the screen width', async ({ page }) => {
+  await page.goto(mandalartPath);
+  await expect(page.getByText('Goal 5').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+});
