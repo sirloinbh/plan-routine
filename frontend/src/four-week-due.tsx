@@ -32,6 +32,7 @@ export function FourWeekDue() {
         <>
           <div className="w-full">
             <Checklist
+              date={data.date}
               title="4-week routines ending soon"
               headingLevel="h2"
               items={items}

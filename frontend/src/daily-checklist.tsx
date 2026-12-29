@@ -97,6 +97,7 @@ export function DailyChecklist() {
           {groups.map((group) => (
             <Checklist
               key={group.key}
+              date={data.date}
               title={group.label}
               items={group.routines}
               onToggle={(item) => void toggle(data.date, item)}

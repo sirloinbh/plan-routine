@@ -58,6 +58,7 @@ export function ChecklistPending({
 
 // One titled checklist with its progress. The weekly, four-week and twelve-week cards reuse it.
 export function Checklist({
+  date,
   title,
   headingLevel = 'h3',
   items,
@@ -66,6 +67,8 @@ export function Checklist({
   onUnskip,
   onAmount,
 }: {
+  /** The day shown. An amount or skip reason being typed belongs to it, so another day starts empty (#534). */
+  date: string;
   title: string;
   headingLevel?: 'h2' | 'h3';
   items: ChecklistItem[];
@@ -133,10 +136,10 @@ export function Checklist({
                 )}
               </div>
               {onAmount && item.unit && item.checked && !item.skipped && (
-                <AmountControl item={item} onAmount={onAmount} />
+                <AmountControl key={`amount-${date}`} item={item} onAmount={onAmount} />
               )}
               {onSkip && onUnskip && (
-                <SkipControl item={item} onSkip={onSkip} onUnskip={onUnskip} />
+                <SkipControl key={`skip-${date}`} item={item} onSkip={onSkip} onUnskip={onUnskip} />
               )}
             </li>
           ))}
