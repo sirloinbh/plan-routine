@@ -3,7 +3,7 @@ import { lazyPage } from './lib/lazy-page';
 // #401: each page is its own chunk; the start page stays in the entry bundle. The app preloads the rest when the browser is idle.
 export const Diary = lazyPage(() => import('./diary').then((m) => m.Diary));
 export const ExportSection = lazyPage(() =>
-  import('./export-section').then((m) => m.ExportSection),
+  import('./settings-sections').then((m) => m.ExportSection),
 );
 export const LevelPage = lazyPage(() => import('./level/level-page').then((m) => m.LevelPage));
 export const Mandalarts = lazyPage(() => import('./mandalarts').then((m) => m.Mandalarts));
@@ -16,10 +16,12 @@ export const WeeklyRoutines = lazyPage(() =>
   import('./period-routines').then((m) => m.WeeklyRoutines),
 );
 export const Plans = lazyPage(() => import('./plans').then((m) => m.Plans));
-export const ProjectLinks = lazyPage(() => import('./project-links').then((m) => m.ProjectLinks));
+export const ProjectLinks = lazyPage(() =>
+  import('./settings-sections').then((m) => m.ProjectLinks),
+);
 export const Records = lazyPage(() => import('./records').then((m) => m.Records));
 export const ReminderSection = lazyPage(() =>
-  import('./reminder-section').then((m) => m.ReminderSection),
+  import('./settings-sections').then((m) => m.ReminderSection),
 );
 export const DailyRoutines = lazyPage(() => import('./routines').then((m) => m.DailyRoutines));
 export const Stats = lazyPage(() => import('./stats').then((m) => m.Stats));

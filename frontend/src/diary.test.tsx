@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Link, useLocation } from 'react-router';
 import { describe, expect, test, vi } from 'vitest';
 
 import { Diary } from './diary';
@@ -6,7 +7,7 @@ import { draftKey as storedDraftKey } from './diary-draft';
 import { formatDate } from './lib/format';
 import { findLive, getLive, queryLive } from './test/live';
 import { must } from './test/must.js';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 
 type Entry = {
   date: string;
@@ -1233,5 +1234,133 @@ describe('the date changes while the page is open (#537)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
     await flush();
     expect(screen.getByRole('heading', { name: /^(?!Today).*Oct 22, 2026/ })).toBeVisible();
+  });
+});
+
+describe('the day in the address (#545)', () => {
+  const entry = (date: string, body: string): Entry => ({
+    date,
+    body,
+    goodNote: null,
+    regretNote: null,
+    tomorrowNote: null,
+  });
+  function Address() {
+    const { pathname, search } = useLocation();
+    return <p data-testid="address">{pathname + search}</p>;
+  }
+  const open = async (address: string) => {
+    render(
+      <>
+        <Diary />
+        <Address />
+        <Link to="/diary?date=2026-09-01">September</Link>
+        <Link to="/diary?date=2026-09-30">Last of September</Link>
+      </>,
+      address,
+    );
+    await screen.findByLabelText('Looking back on the day');
+    await flush();
+  };
+  const address = () => screen.getByTestId('address').textContent;
+  const text = () => screen.getByLabelText('Looking back on the day');
+  const store = (date: string, body: string) => {
+    const form = { goodNote: '', regretNote: '', tomorrowNote: '', mood: null, energy: null };
+    localStorage.setItem(
+      storedDraftKey,
+      JSON.stringify({ date, form: { ...form, body }, base: { ...form, body: '' } }),
+    );
+  };
+
+  test('?date= opens that day, and the address follows the day on screen', async () => {
+    diaryApi([entry('2026-10-01', 'First of October')]);
+    await open('/diary?date=2026-10-01');
+    expect(text()).toHaveValue('First of October');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await flush();
+    expect(screen.getByRole('form', { name: 'Diary for Sep 30, 2026' })).toBeInTheDocument();
+    expect(address()).toBe('/diary?date=2026-09-30');
+    fireEvent.click(screen.getByRole('button', { name: 'Go to today' }));
+    await flush();
+    expect(address()).toBe('/diary');
+  });
+
+  test.each(['?date=nope', '?date=2026-02-30', '?date=2999-01-01', '?date=1999-12-31'])(
+    '%s opens today',
+    async (search) => {
+      diaryApi();
+      await open(`/diary${search}`);
+      expect(
+        screen.getByRole('form', { name: `Diary for ${formatDate(today)}` }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  test('a day typed in the date field opens; a day to come does not', async () => {
+    diaryApi([entry('2026-10-01', 'First of October')]);
+    await open('/diary');
+    const field = screen.getByRole('textbox', { name: 'Go to date' });
+    expect(field).toHaveValue(today);
+    fireEvent.change(field, { target: { value: '2026-10-23' } });
+    expect(field).toBeInvalid();
+    fireEvent.blur(field);
+    expect(field).toHaveValue(today);
+    fireEvent.change(field, { target: { value: '2026-10-01' } });
+    await flush();
+    expect(text()).toHaveValue('First of October');
+    expect(address()).toBe('/diary?date=2026-10-01');
+  });
+
+  test('a link to another day opens it, but not over unsaved text', async () => {
+    diaryApi([entry('2026-09-01', 'September first')]);
+    await open('/diary?date=2026-10-01');
+    fireEvent.change(text(), { target: { value: 'Not saved yet' } });
+    fireEvent.click(screen.getByRole('link', { name: 'September' }));
+    await flush();
+    expect(text()).toHaveValue('Not saved yet');
+    expect(address()).toBe('/diary?date=2026-10-01');
+    expect(getLive('alert')).toHaveTextContent('You have unsaved changes');
+
+    fireEvent.change(text(), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('link', { name: 'September' }));
+    await flush();
+    expect(text()).toHaveValue('September first');
+    expect(address()).toBe('/diary?date=2026-09-01');
+  });
+
+  test('links open their day also after the date buttons were used', async () => {
+    diaryApi();
+    await open('/diary?date=2026-10-01');
+    const follow = async (name: string, day: string) => {
+      fireEvent.click(screen.getByRole('link', { name }));
+      await flush();
+      expect(address()).toBe(`/diary?date=${day}`);
+      expect(screen.getByRole('form')).toHaveAccessibleName(`Diary for ${formatDate(day)}`);
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await flush();
+    expect(address()).toBe('/diary?date=2026-09-30');
+    await follow('September', '2026-09-01');
+    await follow('Last of September', '2026-09-30');
+  });
+
+  test('an unsaved draft of another day comes before the day in the address', async () => {
+    diaryApi([entry('2026-10-01', 'First of October')]);
+    store('2026-10-20', 'Half written');
+    await open('/diary?date=2026-10-01');
+    expect(text()).toHaveValue('Half written');
+    expect(address()).toBe('/diary?date=2026-10-20');
+    expect(getLive('status')).toHaveTextContent('Save or discard it before opening Oct 1, 2026');
+    expect(localStorage.getItem(storedDraftKey)).toContain('Half written');
+  });
+
+  test('a draft with nothing left to restore gives way to the day in the address', async () => {
+    diaryApi([entry('2026-10-01', 'First of October'), entry('2026-10-20', 'Already saved')]);
+    store('2026-10-20', 'Already saved');
+    await open('/diary?date=2026-10-01');
+    await flush();
+    expect(text()).toHaveValue('First of October');
+    expect(address()).toBe('/diary?date=2026-10-01');
+    expect(localStorage.getItem(storedDraftKey)).toBeNull();
   });
 });

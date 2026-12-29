@@ -5,6 +5,7 @@ import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { useFocusRequest } from './focus-moves';
@@ -205,32 +206,36 @@ export function ProjectLinks() {
           </ul>
         )}
         <form
-          className="flex flex-col gap-2 sm:flex-row"
+          className="flex flex-col gap-3 sm:flex-row sm:items-end"
           aria-label="Add a project"
           onSubmit={(event) => {
             event.preventDefault();
             void add();
           }}
         >
-          <Input
-            className="min-w-0 sm:basis-1/3"
-            aria-label="Project name"
-            data-focus-key={keys.name}
-            value={name}
-            required
-            maxLength={100}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <Input
-            className="min-w-0 sm:flex-1"
-            aria-label="Project URL"
-            data-focus-key={keys.url}
-            inputMode="url"
-            value={url}
-            required
-            maxLength={2048}
-            onChange={(event) => setUrl(event.target.value)}
-          />
+          <div className="flex min-w-0 flex-col gap-2 sm:basis-1/3">
+            <Label htmlFor="project-link-name">Name</Label>
+            <Input
+              id="project-link-name"
+              data-focus-key={keys.name}
+              value={name}
+              required
+              maxLength={100}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-1">
+            <Label htmlFor="project-link-url">URL</Label>
+            <Input
+              id="project-link-url"
+              data-focus-key={keys.url}
+              inputMode="url"
+              value={url}
+              required
+              maxLength={2048}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+          </div>
           <Button type="submit" disabled={busy}>
             {pending === 'add' && <Spinner size="sm" label="Saving" />}
             Add

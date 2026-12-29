@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -131,6 +131,19 @@ test('reports a server error as an alert', async () => {
   health({ error: 'Cannot connect to the database' }, 503);
   render(<App />);
   expect(await findLive('alert')).toHaveTextContent('Cannot connect to the database');
+});
+
+test('the server status recovers without a reload (#539)', async () => {
+  health({ error: 'Cannot connect to the database' }, 503);
+  render(<App />);
+  expect(await findLive('alert')).toHaveTextContent('Cannot connect to the database');
+  health({ today: '2026-10-26' });
+  // The hook also tries again every 10 seconds; coming back online is the quick way to a new try.
+  act(() => {
+    window.dispatchEvent(new Event('online'));
+  });
+  expect(await screen.findByText('Server connected · 2026-10-26')).toBeInTheDocument();
+  expect(screen.queryByText('Cannot connect to the database')).not.toBeInTheDocument();
 });
 
 test('each page has its own address and is marked in the main menu', async () => {

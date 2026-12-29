@@ -72,8 +72,8 @@ test('adding sends the form, clears it, and returns focus to the name field', as
   const writes = api();
   render(<ProjectLinks />);
   await flush();
-  type('Project name', 'Reading log');
-  type('Project URL', 'https://books.example');
+  type('Name', 'Reading log');
+  type('URL', 'https://books.example');
   fireEvent.click(button('Add'));
   await flush();
   expect(writes[0]).toEqual({
@@ -82,9 +82,9 @@ test('adding sends the form, clears it, and returns focus to the name field', as
     body: { name: 'Reading log', url: 'https://books.example' },
   });
   expect(getLive('status')).toHaveTextContent("Added the project 'Reading log'");
-  expect(field('Project name')).toHaveValue('');
-  expect(field('Project URL')).toHaveValue('');
-  expect(field('Project name')).toHaveFocus();
+  expect(field('Name')).toHaveValue('');
+  expect(field('URL')).toHaveValue('');
+  expect(field('Name')).toHaveFocus();
   expect(screen.getByText('https://books.example')).toBeInTheDocument();
 });
 
@@ -109,8 +109,8 @@ test('an add or a delete refreshes the copy another screen holds under the share
   );
   await flush();
   expect(screen.getByTestId('shared-copy')).toHaveTextContent('Reading log');
-  type('Project name', 'Budget');
-  type('Project URL', 'https://money.example');
+  type('Name', 'Budget');
+  type('URL', 'https://money.example');
   fireEvent.click(button('Add'));
   await flush();
   expect(screen.getByTestId('shared-copy')).toHaveTextContent('Reading log, Budget');
@@ -124,15 +124,15 @@ test('a refused address shows the English error and keeps what was typed', async
   api();
   render(<ProjectLinks />);
   await flush();
-  type('Project name', 'Bad URL');
-  type('Project URL', 'javascript:alert(1)');
+  type('Name', 'Bad URL');
+  type('URL', 'javascript:alert(1)');
   fireEvent.click(button('Add'));
   await flush();
   expect(getLive('alert')).toHaveTextContent(
     'The URL must be https:// or a private access address',
   );
-  expect(field('Project URL')).toHaveValue('javascript:alert(1)');
-  expect(field('Project URL')).toHaveFocus();
+  expect(field('URL')).toHaveValue('javascript:alert(1)');
+  expect(field('URL')).toHaveFocus();
 });
 
 test('removing asks first, then moves focus to the next project', async () => {
@@ -150,7 +150,7 @@ test('removing asks first, then moves focus to the next project', async () => {
   fireEvent.click(button('Delete Budget'));
   fireEvent.click(button('Confirm deleting Budget'));
   await flush();
-  expect(field('Project name')).toHaveFocus();
+  expect(field('Name')).toHaveFocus();
 });
 
 test('cancelling a delete, by button or Escape, brings back Delete with focus', async () => {
@@ -185,14 +185,14 @@ test('adding with an empty name or address sends nothing', async () => {
   const writes = api();
   render(<ProjectLinks />);
   await flush();
-  expect(field('Project name')).toBeRequired();
-  expect(field('Project URL')).toBeRequired();
-  type('Project name', '  ');
-  type('Project URL', 'https://x.example/');
+  expect(field('Name')).toBeRequired();
+  expect(field('URL')).toBeRequired();
+  type('Name', '  ');
+  type('URL', 'https://x.example/');
   fireEvent.submit(screen.getByRole('form', { name: 'Add a project' }));
   await flush();
   expect(writes).toEqual([]);
-  expect(field('Project name')).toHaveFocus();
+  expect(field('Name')).toHaveFocus();
 });
 
 test('a removal that fails stays on its own row', async () => {

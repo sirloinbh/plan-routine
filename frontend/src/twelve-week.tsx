@@ -171,9 +171,13 @@ function PastPeriod({
                 <legend className="max-w-full text-body font-medium wrap-anywhere">
                   {goal.title}
                 </legend>
-                <div className="flex flex-wrap gap-4">
+                <div className="flex flex-wrap gap-x-4">
                   {answers.map((answer) => (
-                    <label key={answer.label} className="flex items-center gap-2 text-body-sm">
+                    // #553 The whole label is the tap area: at least 44px high, 48px on a touch screen.
+                    <label
+                      key={answer.label}
+                      className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm pointer-coarse:min-h-12"
+                    >
                       <input
                         type="radio"
                         name={`achieved-${goal.id}`}

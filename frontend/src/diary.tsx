@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { ScoreField } from './components/score-field/score-field';
@@ -10,6 +11,7 @@ import { addDays } from './components/ui/date-fields';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { DiaryChecks, type DiaryRoutine } from './diary-checks';
+import { DiaryDayField } from './diary-day-field';
 import {
   clearDraft,
   type DiaryForm,
@@ -20,10 +22,10 @@ import {
 } from './diary-draft';
 import { diaryLimits } from './diary-limits';
 import { isFocusFree, useDateHeading } from './focus-moves';
-import { dateHeading } from './format-date';
+import { dateFromAddress, dateHeading, diaryDayPath, recordDay } from './format-date';
 import { LabeledTextarea } from './labeled-textarea';
 import { RequestError } from './lib/api';
-import { formatDate } from './lib/format';
+import { formatDate, serviceToday } from './lib/format';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { useReloadWhenCurrent } from './use-date-change';
@@ -68,9 +70,21 @@ const formFrom = (entry: DiaryEntry | null): DiaryForm => ({
   energy: entry?.energy ?? null,
 });
 
+/** Null for today, which the page follows past midnight. */
+const pastDay = (date: string | null) => (date === serviceToday() ? null : date);
+
 export function Diary() {
-  // null follows the server's today. A draft reopens its own day, which may be an earlier one.
-  const [date, setDate] = useState<string | null>(() => readDraft()?.date ?? null);
+  const { search, key: visit } = useLocation();
+  const navigate = useNavigate();
+  // The day in the address (#545); null is today.
+  const linked = pastDay(dateFromAddress(search));
+  // A draft reopens its own day, which may be an earlier one. It comes before the day in the address: only one draft is
+  // kept, so writing on another day would replace it.
+  const [draftDay] = useState(() => readDraft()?.date ?? null);
+  // null follows the server's today.
+  const [date, setDate] = useState<string | null>(draftDay ?? linked);
+  // The day to open once a draft of another day turns out to have nothing left to restore.
+  const wantedDay = useRef(linked);
   const [data, setData] = useState<DiaryData | null>(null);
   const [form, setForm] = useState<DiaryForm>(formFrom(null));
   const [savedForm, setSavedForm] = useState<DiaryForm>(formFrom(null));
@@ -78,7 +92,7 @@ export function Diary() {
   const [saving, setSaving] = useState(false);
   // A notice appears beside what it is about: the save button or the date buttons.
   const [noticeAtSave, setNoticeAtSave] = useState(false);
-  const openedForDraft = useRef(date !== null);
+  const openedForDraft = useRef(draftDay !== null);
   // When the load being waited for began. Only an answer from then on is the one to show, not a
   // cached or older one.
   const loadStartedAt = useRef(Date.now());
@@ -117,8 +131,10 @@ export function Diary() {
       // A day the server refuses can never open, so its draft must not keep sending the user there.
       if (loadError.status === 400 && date && readDraft()?.date === date) {
         clearDraft(date);
+        const wanted = openedForDraft.current ? wantedDay.current : null;
+        openedForDraft.current = false;
         loadStartedAt.current = Date.now();
-        setDate(null);
+        setDate(wanted === date ? null : wanted);
         error(`${formatDate(date)} cannot be opened, so its draft was discarded`);
         return;
       }
@@ -130,13 +146,15 @@ export function Diary() {
     const server = formFrom(loaded.entry);
     const stored = readDraft();
     const draft = stored?.date === loaded.date && !sameText(stored.form, server) ? stored : null;
-    // The day was opened for a draft with nothing left to restore, so today is what was wanted.
-    const nothingToRestore = openedForDraft.current && !draft && date !== null;
+    // The day was opened for a draft with nothing left to restore, so the day in the address, or today, is what was
+    // wanted.
+    const wanted = openedForDraft.current ? wantedDay.current : null;
+    const nothingToRestore = openedForDraft.current && !draft && date !== wanted;
     openedForDraft.current = false;
     if (nothingToRestore) {
-      clearDraft(date);
+      clearDraft(loaded.date);
       loadStartedAt.current = Date.now();
-      setDate(null);
+      setDate(wanted);
       return;
     }
     // A draft saying what is already saved has nothing left to keep.
@@ -146,12 +164,16 @@ export function Diary() {
     setForm(draft?.form ?? server);
     setSavedForm(server);
     setLoading(false);
-    if (draft)
+    if (draft) {
+      const restored = sameForm(draft.base, server)
+        ? 'Restored an unsaved draft. Save it to keep it in your records'
+        : 'Restored an unsaved draft. The saved entry changed in the meantime, so check it before saving';
       status(
-        sameForm(draft.base, server)
-          ? 'Restored an unsaved draft. Save it to keep it in your records'
-          : 'Restored an unsaved draft. The saved entry changed in the meantime, so check it before saving',
+        wanted && wanted !== loaded.date
+          ? `${restored}. Save or discard it before opening ${formatDate(wanted)}`
+          : restored,
       );
+    }
   }, [
     loading,
     settled,
@@ -205,12 +227,13 @@ export function Diary() {
     };
 
   // Pressing the same date button again loads that day again, which retries a failed load.
+  // False when the day on screen has to stay.
   const moveTo = (target: string | null) => {
-    if (saving) return;
+    if (saving) return false;
     setNoticeAtSave(false);
     if (dirty) {
       error('You have unsaved changes. Save or discard them before changing the date');
-      return;
+      return false;
     }
     clear();
     setInvalidField(null);
@@ -219,7 +242,29 @@ export function Diary() {
     setLoading(true);
     setDate(target);
     if (target === date) void diaryQuery.refetch();
+    return true;
   };
+
+  // #545 The address and the day on screen follow each other. A link or Back that changes the address opens its day; a
+  // day opened here is written into the address, in place, so Back still leaves the page.
+  const shownDay = pastDay(recordDay(date));
+  const lastVisit = useRef(visit);
+  // The day the address was last known to hold, so a change made here is not taken for a link.
+  const lastWritten = useRef<string | null | undefined>(undefined);
+  const followAddress = useEffectEvent(() => {
+    const cameFromOutside = visit !== lastVisit.current && linked !== lastWritten.current;
+    lastVisit.current = visit;
+    if (linked === shownDay) return;
+    if (cameFromOutside) {
+      wantedDay.current = linked;
+      lastWritten.current = linked;
+      // While the draft's own day is still loading, that day stays (see `draftDay`).
+      if (!openedForDraft.current && moveTo(linked)) return;
+    }
+    lastWritten.current = shownDay;
+    void navigate(shownDay ? diaryDayPath(shownDay) : '/diary', { replace: true });
+  });
+  useEffect(() => followAddress(), [visit, linked, shownDay]);
 
   const save = async (target: string) => {
     if (saving || loading) return;
@@ -312,7 +357,12 @@ export function Diary() {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <DiaryDayField
+            date={data.date}
+            today={data.today}
+            onPick={(day) => moveTo(day === data.today ? null : day)}
+          />
           <Button
             type="button"
             variant="outline"
