@@ -17,6 +17,7 @@ The same files come from `GET /api/export`, `GET /api/export/checks.csv` and `GE
 - The JSON export reads all tables in one read-only snapshot, so the tables agree with each other. Dates are `YYYY-MM-DD` and timestamps are ISO 8601 (UTC).
 - CSV files are UTF-8 with a byte order mark, so Excel shows Korean text correctly. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet shows it as text instead of running it as a formula.
 - **Restore (import):** the "Restore from a JSON file" control on the same screen sends the file to `POST /api/export/import`. It **replaces every table** with the file's rows in one transaction and moves the id sequences past the highest restored id. Type `RESTORE` to confirm. A file with an unknown version, table or column, or rows the database refuses, answers 400 and changes nothing. The body limit is 50 MB.
+- **A file must name every table** (#524). A file with no tables, or one that lacks a table the database has, answers 400 and changes nothing, because the restore would delete that table's rows. An export made before a later migration added a table is such a file; the message lists the missing tables. To restore it anyway and leave those tables empty, first download a current copy, then add each listed table to `tables` in the old file as an empty list, for example `"user_settings": []`.
 
 **The files are your real data.** Do not commit them, attach them to issues or PRs, or paste them into chats.
 
