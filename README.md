@@ -52,12 +52,12 @@ Express + Zod  --  pg  -->  PostgreSQL 17
 ## Run
 
 ```powershell
-Copy-Item .env.example .env   # change the password, then run
+Copy-Item .env.example .env   # change the password and set OWNER_USER_ID (the comment there says where to find it)
 docker network create shared-auth   # once; skip if shared-auth already created it
 docker network create shared-ai     # once
 $env:NODE_AUTH_TOKEN = "<a GitHub Packages read token>"   # read by the image build as a secret; never commit it
 docker compose up --build -d
-npm run db:migrate   # on a new volume the API is healthy with no tables until this runs
+npm run db:migrate   # on a new volume the API starts, but every screen fails until this creates the tables
 ```
 
 Open http://localhost:8107 . Data is stored in the `plan-routine-data` volume; `docker compose down -v` deletes it, so download a copy first ([data export](docs/data-export.md)). Without the shared-auth project running, `/api` calls are rejected (401); for a local look, use the development run in [CONTRIBUTING.md](CONTRIBUTING.md), which also has the Node versions, the command table, ports and the repo layout.
