@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { useLocation } from 'react-router';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { bandLevel } from './components/month-calendar/heatmap-bands';
@@ -263,8 +264,8 @@ function DayDetail({ day }: { day: DayData }) {
 }
 
 // The day in ?date=YYYY-MM-DD, if it is a real date that can have records (2000-01-01 to today by this device's clock).
-function dateFromAddress() {
-  const date = new URLSearchParams(window.location.search).get('date');
+function dateFromAddress(search: string) {
+  const date = new URLSearchParams(search).get('date');
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   // An impossible day such as 02-30 rolls over, so it no longer reads back as the same date.
   const parsed = new Date(`${date}T00:00:00Z`);
@@ -303,8 +304,14 @@ function useSheetHistory(open: boolean, close: () => void) {
 
 // Read-only on purpose: checks and the diary change on their own pages, under their own rules.
 export function Records() {
-  // A day named by ?date= opens its month and is chosen at the start.
-  const [linked] = useState(dateFromAddress);
+  const { search, key } = useLocation();
+  const linked = dateFromAddress(search);
+  // Every visit to a named day starts there, also from a search on this page and for the same day again (#541).
+  return <RecordsFrom key={linked ? key : 'today'} linked={linked} />;
+}
+
+/** `linked` is the day named by ?date=: its month opens with that day chosen. */
+function RecordsFrom({ linked }: { linked: string | null }) {
   // null follows the server's current month.
   const [month, setMonth] = useState<string | null>(linked?.slice(0, 7) ?? null);
   // null follows the server's today, until a day is picked.
@@ -352,8 +359,8 @@ export function Records() {
   useReloadWhenCurrent({ refetch: refetchBoth }, '/api/records');
 
   const wide = useWide();
-  // On a phone the chosen day opens in a bottom sheet.
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // On a phone the chosen day opens in a bottom sheet, also when the address names it.
+  const [sheetOpen, setSheetOpen] = useState(linked !== null);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
   useSheetHistory(sheetOpen && !wide, closeSheet);
 

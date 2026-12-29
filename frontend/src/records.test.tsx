@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Link } from 'react-router';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { weekdayDate } from './format-date';
@@ -7,7 +8,7 @@ import { preloadPages } from './pages';
 import { Records } from './records';
 import { findLive, getLive, queryLive } from './test/live';
 import { must } from './test/must';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 import { takeUnexpected, unexpectedRequest } from './test/unexpected-request';
 
 // The pages are lazy chunks (#401); load them once so each test sees a page the moment it navigates.
@@ -198,17 +199,12 @@ test('opens on this month and today, with each day summarised', async () => {
   expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
 });
 
-// Records reads ?date=YYYY-MM-DD once, when it opens.
+// Records reads ?date=YYYY-MM-DD from the address.
 async function openAt(search: string) {
-  window.history.replaceState(null, '', `/records${search}`);
-  try {
-    const api = recordsApi();
-    render(<Records />);
-    await flush();
-    return api;
-  } finally {
-    window.history.replaceState(null, '', '/');
-  }
+  const api = recordsApi();
+  render(<Records />, `/records${search}`);
+  await flush();
+  return api;
 }
 
 test('?date= opens that day in its month', async () => {
@@ -218,6 +214,28 @@ test('?date= opens that day in its month', async () => {
     '/api/records/2026-09-05',
   ]);
   expect(screen.getByRole('region', { name: 'Records for Sep 5, 2026' })).toBeInTheDocument();
+});
+
+test('another ?date= while the page is open moves to that day, also after other choices (#541)', async () => {
+  recordsApi();
+  render(
+    <>
+      <Link to="/records?date=2026-09-05">September entry</Link>
+      <Records />
+    </>,
+    '/records',
+  );
+  await flush();
+  const open = async () => {
+    fireEvent.click(screen.getByRole('link', { name: 'September entry' }));
+    await flush();
+    expect(screen.getByRole('region', { name: 'Records for Sep 5, 2026' })).toBeVisible();
+  };
+  await open();
+  press('Next month');
+  await flush();
+  expect(screen.getByRole('region', { name: 'October 2026 calendar' })).toBeVisible();
+  await open();
 });
 
 test.each(['?date=nope', '?date=2026-02-30', '?date=2999-01-01', '?date=1999-12-31', ''])(
@@ -560,4 +578,12 @@ test('on a phone the chosen day opens in a bottom sheet and the back gesture clo
   await flush();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'October 2026 calendar' })).toBeVisible();
+});
+
+test('on a phone a day named in the address opens in its sheet (#541)', async () => {
+  screenWidth(false);
+  await openAt('?date=2026-09-05');
+  expect(
+    within(screen.getByRole('dialog')).getByRole('region', { name: 'Records for Sep 5, 2026' }),
+  ).toBeVisible();
 });
