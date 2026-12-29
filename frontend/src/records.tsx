@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { dateFromAddress, diaryDayPath } from './address-date';
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { bandLevel } from './components/month-calendar/heatmap-bands';
 import { Badge } from './components/ui/badge';
@@ -25,7 +24,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from './components/ui/sheet';
-import { dateHeading, weekdayDate } from './format-date';
+import { dateFromAddress, dateHeading, diaryDayPath, weekdayDate } from './format-date';
 import { formatDate } from './lib/format';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';

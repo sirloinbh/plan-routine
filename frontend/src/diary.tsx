@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 
-import { dateFromAddress, diaryDayPath, recordDay } from './address-date';
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { ScoreField } from './components/score-field/score-field';
 import { StickyActionBar } from './components/scroll-aids/sticky-action-bar';
@@ -23,7 +22,7 @@ import {
 } from './diary-draft';
 import { diaryLimits } from './diary-limits';
 import { isFocusFree, useDateHeading } from './focus-moves';
-import { dateHeading } from './format-date';
+import { dateFromAddress, dateHeading, diaryDayPath, recordDay } from './format-date';
 import { LabeledTextarea } from './labeled-textarea';
 import { RequestError } from './lib/api';
 import { formatDate, serviceToday } from './lib/format';

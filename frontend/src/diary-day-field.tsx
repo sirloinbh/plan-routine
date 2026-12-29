@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import { firstRecordDay } from './address-date';
 import { DateField } from './components/ui/date-field';
 import { isDate } from './components/ui/date-fields';
+import { firstRecordDay } from './format-date';
 
 /** #545 Opens any day of the diary, typed or picked from the calendar. */
 export function DiaryDayField({
