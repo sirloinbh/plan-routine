@@ -31,7 +31,8 @@ type Item = Tally & {
   amountTotals: { weeks: AmountTotal[]; fourWeeks: AmountTotal[] } | null;
   periods: { start: string; end: string; status: Status }[];
 };
-type AmountTotal = { start: string; end: string; total: number };
+// `dueDays`: the days of the period a daily routine applies to, without skipped ones; null for other cadences.
+type AmountTotal = { start: string; end: string; total: number; dueDays: number | null };
 type StatsData = {
   today: string;
   daily: { weeks: PeriodTally[]; months: (PeriodTally & { month: string })[] };
@@ -128,23 +129,20 @@ const periodRows = (periods: PeriodTally[]) =>
 // Totals of the amounts recorded on a routine's checks. The target is only shown: any check counts as done.
 function AmountTotals({
   name,
-  cadence,
   unit,
   target,
   totals,
 }: {
   name: string;
-  cadence: string;
   unit: string;
   target: number | null;
   totals: { weeks: AmountTotal[]; fourWeeks: AmountTotal[] };
 }) {
-  // #412 The target is per check, and a daily routine has one check a day, so a period's target is the target times its
-  // days. Other cadences have a different number of checks per period, so they show the totals only.
+  // #412 The target is per check, and a daily routine has one check a day, so a period's target is the target times
+  // the days it is due (#529). Other cadences have a different number of checks per period, so they show the totals only.
   const bullet = (period: AmountTotal) => {
-    if (cadence !== 'daily' || !target) return null;
-    const days = Math.round((Date.parse(period.end) - Date.parse(period.start)) / 86_400_000) + 1;
-    const goal = target * days;
+    if (!target || !period.dueDays) return null;
+    const goal = target * period.dueDays;
     return (
       <span className="flex flex-col gap-1">
         <AmountBullet total={period.total} target={goal} />
@@ -224,7 +222,6 @@ function ItemRow({ item }: { item: Item }) {
       {item.unit && item.amountTotals && (
         <AmountTotals
           name={item.name}
-          cadence={item.cadence}
           unit={item.unit}
           target={item.targetAmount}
           totals={item.amountTotals}
