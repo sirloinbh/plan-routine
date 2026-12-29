@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 type Row = {
   id: number;
@@ -33,7 +35,7 @@ function fakePool(rows: Row[] = []) {
     if (sql.includes('app_settings')) return { rows: [{ value: '2026-10-18' }] };
     if (sql.includes('INSERT INTO plans'))
       return { rows: [goal(9, '2026-10-18', String(params[1]))] };
-    if (sql.includes('FOR UPDATE'))
+    if (sql.includes('FOR UPDATE') || sql.includes('WHERE id = ANY'))
       return { rows: rows.filter((row) => (params[0] as number[]).includes(row.id)) };
     if (sql.startsWith('UPDATE plans SET title') || sql.startsWith('DELETE')) {
       const id = sql.startsWith('DELETE') ? params[0] : params[1];
@@ -67,6 +69,7 @@ test('the page data holds the period, weeks left, goals and past periods newest 
     async (call) => {
       const { status, data } = await call('/api/goals');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/goals', { status, data });
       assert.equal(data['today'], '2026-10-22');
       assert.equal(data['remainingWeeks'], 12);
       const current = data['current'] as { period: unknown; goals: Row[] };
@@ -120,6 +123,7 @@ test('a new goal goes to the current period in one transaction, with its text tr
         body: { title: ' Read 12 books ' },
       });
       assert.equal(status, 201);
+      expectResponse(operations, 'POST /api/goals', { status, data });
       assert.equal((data['goal'] as Row).title, 'Read 12 books');
     },
     { today },
@@ -164,7 +168,9 @@ test('goals of the current period can change; past ones refuse and missing ones 
     async (call) => {
       const rename = (id: number) =>
         call(`/api/goals/${id}`, { method: 'PATCH', body: { title: 'New name' } });
-      assert.equal((await rename(1)).status, 200);
+      const renamed = await rename(1);
+      assert.equal(renamed.status, 200);
+      expectResponse(operations, 'PATCH /api/goals/:id', renamed);
       const past = await rename(2);
       assert.equal(past.status, 400);
       assert.equal(past.data['error'], 'Goals of past periods cannot be edited');
@@ -172,7 +178,9 @@ test('goals of the current period can change; past ones refuse and missing ones 
       assert.equal(missing.status, 404);
       assert.equal(missing.data['error'], 'Goal not found');
 
-      assert.equal((await call('/api/goals/1', { method: 'DELETE' })).status, 200);
+      const removed = await call('/api/goals/1', { method: 'DELETE' });
+      assert.equal(removed.status, 200);
+      expectResponse(operations, 'DELETE /api/goals/:id', removed);
       const pastDelete = await call('/api/goals/2', { method: 'DELETE' });
       assert.equal(pastDelete.status, 400);
       assert.equal(pastDelete.data['error'], 'Goals of past periods cannot be edited');
@@ -192,7 +200,7 @@ test('reviews of past goals save in one transaction, with blank notes as none', 
   await withApi(
     pool,
     async (call) => {
-      const { status } = await call(
+      const { status, data } = await call(
         '/api/goals/reviews',
         putReviews([
           { id: 2, achieved: true, note: ' Done it ' },
@@ -200,6 +208,8 @@ test('reviews of past goals save in one transaction, with blank notes as none', 
         ]),
       );
       assert.equal(status, 200);
+      assert.equal((data['goals'] as Row[]).length, 2);
+      expectResponse(operations, 'PUT /api/goals/reviews', { status, data });
     },
     { today },
   );
@@ -367,6 +377,7 @@ test('linking replaces the links of a current goal in one transaction', async ()
     async (call) => {
       const { status, data } = await call('/api/goals/9/routines', putLinks([1, 2]));
       assert.equal(status, 200);
+      expectResponse(operations, 'PUT /api/goals/:id/routines', { status, data });
       assert.deepEqual(data['routines'], [
         { id: 1, name: '1' },
         { id: 2, name: '2' },

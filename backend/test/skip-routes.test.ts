@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 // Fake pool that answers by matching the SQL and records every query. The real SQL runs in the DB test.
 function fakePool({
@@ -46,6 +48,7 @@ test('skipping stores the trimmed reason for the period holding the date', async
         body: { reason: '  Sick day  ' },
       });
       assert.equal(status, 200);
+      expectResponse(operations, 'PUT /api/routines/:id/skips/:date', { status, data });
       assert.deepEqual(data, {
         routineId: 1,
         date: '2026-10-21',
@@ -136,6 +139,7 @@ test('removing a skip deletes the row for the period and repeating it is fine', 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const { status, data } = await call(path, { method: 'DELETE' });
         assert.equal(status, 200);
+        expectResponse(operations, 'DELETE /api/routines/:id/skips/:date', { status, data });
         assert.equal(data['skipped'], false);
         assert.equal(data['reason'], null);
       }
@@ -223,6 +227,7 @@ test('a check can carry an amount for a routine with a unit; repeating without o
         call('/api/routines/1/checks/2026-10-21', { method: 'PUT', body });
       const withAmount = await put({ amount: 20 });
       assert.equal(withAmount.status, 200);
+      expectResponse(operations, 'PUT /api/routines/:id/checks/:date', withAmount);
       assert.equal(withAmount.data['amount'], 20);
       assert.equal((await put({ amount: null })).status, 200);
       const plain = await put();

@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 type Row = {
   id: number;
@@ -90,6 +92,7 @@ test('each horizon lists its current period', async () => {
       for (const [horizon, [start, end, ids]] of Object.entries(expected)) {
         const { status, data } = await call(`/api/plans?horizon=${horizon}`);
         assert.equal(status, 200, horizon);
+        expectResponse(operations, 'GET /api/plans', { status, data });
         assert.deepEqual(data['period'], { start, end }, horizon);
         assert.deepEqual(
           (data['plans'] as Row[]).map((row) => row.id),
@@ -131,6 +134,7 @@ test('a new plan goes to the period of its horizon with trimmed text and a statu
         },
       });
       assert.equal(status, 201);
+      expectResponse(operations, 'POST /api/plans', { status, data });
       const created = data['plan'] as Row & { periodEnd: string };
       assert.equal(created.periodStart, '2031-01-01');
       assert.equal(created.periodEnd, '2040-12-31');
@@ -234,6 +238,7 @@ test('a change needs a field, keeps the rest and moves the period by date', asyn
         body: { status: 'done', periodStart: '2027-12-01' },
       });
       assert.equal(status, 200);
+      expectResponse(operations, 'PATCH /api/plans/:id', { status, data });
       assert.equal((data['plan'] as Row).status, 'done');
     },
     { today },
@@ -265,6 +270,7 @@ test('deleting a plan removes it and writes an audit row', async () => {
     async (call) => {
       const { status, data } = await call('/api/plans/6', { method: 'DELETE' });
       assert.equal(status, 200);
+      expectResponse(operations, 'DELETE /api/plans/:id', { status, data });
       assert.equal(data['id'], 6);
     },
     { today },

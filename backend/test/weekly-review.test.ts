@@ -3,10 +3,12 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { buildStats } from '../src/routine-stats.js';
 import { buildWeeklyReview, type ReviewRoutine } from '../src/weekly-review.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 const routine = (
   id: number,
@@ -129,6 +131,7 @@ test('GET returns the week, its neighbours, the rate and the notes', async () =>
     async (call) => {
       const { status, data } = await call('/api/weekly-review?week=2026-10-14');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/weekly-review', { status, data });
       assert.deepEqual(data['week'], { start: week, end: '2026-10-17' });
       assert.equal(data['previousWeek'], '2026-10-04');
       assert.equal(data['nextWeek'], '2026-10-18');
@@ -185,6 +188,7 @@ test('PUT saves trimmed notes and turns blank ones into null', async () => {
         body: { wentWell: '  Ran  ', toChange: '   ' },
       });
       assert.equal(status, 200);
+      expectResponse(operations, 'PUT /api/weekly-review/:week', { status, data });
       assert.deepEqual(data['notes'], { wentWell: 'Ran', toChange: null });
       assert.deepEqual(queries.at(-1)?.params, [week, 'Ran', null]);
       const empty = await call(`/api/weekly-review/${week}`, { method: 'PUT', body: {} });

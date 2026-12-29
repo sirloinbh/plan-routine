@@ -1,8 +1,10 @@
 import type { Server } from 'node:http';
 
-import type { Pool } from 'pg';
+import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { operations } from '../src/openapi.js';
+import { expectResponse } from './standard/response.js';
 
 const closeServer = (server: Server) =>
   new Promise<void>((resolve, reject) =>
@@ -25,6 +27,23 @@ async function listen(app: ReturnType<typeof createApp>) {
     if (address.port > highestRefusedPort) return { server, port: address.port };
     await closeServer(server);
   }
+}
+
+const documented = Object.keys(operations).map((route) => {
+  const [method, path = ''] = route.split(' ');
+  return { route, method, pattern: new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`) };
+});
+
+// With a real database every success answer is also checked against the operation table, so a renamed column or field
+// fails in the DB tests of any route that has a `response` (#554). A fake pool answers with rows a test made up; those
+// tests call expectResponse themselves where the rows are complete.
+function checkAnswer(method: string, url: string, answer: { status: number; data: unknown }) {
+  const path = url.replace(/\?.*$/, '');
+  // A fixed path (/api/goals/reviews) comes before one with a parameter (/api/goals/:id).
+  const found = documented
+    .filter((entry) => entry.method === method && entry.pattern.test(path))
+    .sort((a, b) => Number(a.route.includes(':')) - Number(b.route.includes(':')))[0];
+  if (found && answer.status < 400) expectResponse(operations, found.route, answer);
 }
 
 export async function withApi(
@@ -69,9 +88,12 @@ export async function withApi(
       });
       const text = await response.text();
       const isJson = (response.headers.get('content-type') ?? '').includes('json');
+      const data = isJson ? (JSON.parse(text) as Record<string, unknown>) : {};
+      if (pool instanceof Pool)
+        checkAnswer(request?.method ?? 'GET', path, { status: response.status, data });
       return {
         status: response.status,
-        data: isJson ? (JSON.parse(text) as Record<string, unknown>) : {},
+        data,
         headers: response.headers,
         text,
       };
