@@ -19,7 +19,8 @@ function dayApi(cadence: string) {
       const { pathname, searchParams } = new URL(url, 'http://localhost');
       const reply = (body: unknown) =>
         Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
-      if (pathname === '/api/stats') return reply({ dayStreak: { current: 0, best: 0 } });
+      if (pathname === '/api/stats/day-streak')
+        return reply({ dayStreak: { current: 0, best: 0 } });
       if (pathname === '/api/routines') return reply({ routines: [] });
       if (pathname === '/api/project-links') return reply({ projects: [] });
       if (pathname !== '/api/checklist') return unexpectedRequest(init?.method ?? 'GET', url);

@@ -283,6 +283,15 @@ export const operations: Record<string, Operation> = {
     summary: 'Get routine achievement statistics, including archived routines',
     status: [200],
   },
+  'GET /api/stats/day-streak': {
+    summary:
+      'Get only the streak of days on which every daily routine was done, the same numbers as `dayStreak` in GET /api/stats',
+    status: [200],
+    response: [
+      'DayStreak',
+      z.object({ dayStreak: z.object({ current: z.number().int(), best: z.number().int() }) }),
+    ],
+  },
 
   'GET /api/mood-stats': {
     summary:
