@@ -273,6 +273,19 @@ export function buildStats(input: {
     return { current, best };
   })();
 
+  // The days of a period a daily routine applies to, whole period, without the skipped ones: what its target is
+  // multiplied by (#529). Other cadences have no target per period.
+  const dueDays = (routine: StatsRoutine, period: Period) => {
+    if (routine.cadence !== 'daily') return null;
+    let due = 0;
+    for (let date = period.start; date <= period.end; date = addDays(date, 1))
+      if (
+        (!routine.weekdays || routine.weekdays.includes(weekdayOf(date))) &&
+        !skippedKeys.has(keyOf({ routineId: routine.id, periodStart: date }))
+      )
+        due += 1;
+    return due;
+  };
   // Totals of the amounts recorded on a routine's checks, for routines with a unit.
   const amountTotal = (routine: StatsRoutine, period: Period) => {
     let total = 0;
@@ -283,7 +296,7 @@ export function buildStats(input: {
         check.periodStart <= period.end
       )
         total += check.amount ?? 0;
-    return { ...period, total };
+    return { ...period, total, dueDays: dueDays(routine, period) };
   };
   const amountPeriods = {
     weeks: Array.from({ length: amountWeeks }, (_, index) => {

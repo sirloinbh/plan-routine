@@ -1,4 +1,4 @@
-import { LoadingRegion } from './components/load-state/load-state';
+import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Badge } from './components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { groupByCategory } from './routine-groups';
@@ -26,9 +26,22 @@ export function DailyRoutines() {
 
   if (list.routines === null) return <LoadingRegion label="Loading routines" shape="cards" />;
 
+  const failure = (
+    <>
+      <RoutineNotices notice={list.notice} />
+      {list.loadFailed && (
+        <RetryButton className="self-start" onRetry={list.refresh}>
+          Reload the list
+        </RetryButton>
+      )}
+    </>
+  );
+  // Without a list, the cards would say "No routines yet" and invite adding what is already there.
+  if (!list.loaded) return <div className="flex flex-col gap-4">{failure}</div>;
+
   return (
     <div className="flex flex-col gap-4">
-      <RoutineNotices notice={list.notice} />
+      {failure}
       <div className="grid gap-4 md:grid-cols-2">
         {groupByCategory(list.routines).map((group) => (
           <Card key={group.key} role="region" aria-label={`${group.label} routines`}>
