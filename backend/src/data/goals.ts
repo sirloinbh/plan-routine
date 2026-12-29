@@ -127,13 +127,15 @@ export async function lockGoalPeriods(client: PoolClient, ids: number[]) {
 }
 
 // One statement for all reviews (#154). A review whose answers did not change is left untouched, so re-saving
-// does not move reviewed_at. Clearing both answers takes the goal back to "not reviewed yet".
+// does not move reviewed_at. Clearing both answers takes the goal back to "not reviewed yet". The plan status follows
+// the Achieved answer only when that answer changes, so saving a note keeps a status set on the Plans page (#531).
 export async function saveGoalReviews(client: PoolClient, reviews: GoalReview[]) {
   const ids = reviews.map((review) => review.id);
   await client.query(
     `UPDATE plans AS goal
      SET achieved = review.achieved, review_note = review.note,
-         status = CASE WHEN review.achieved THEN 'done'
+         status = CASE WHEN goal.achieved IS NOT DISTINCT FROM review.achieved THEN goal.status
+                      WHEN review.achieved THEN 'done'
                       WHEN review.achieved IS NOT NULL THEN 'dropped'
                       WHEN goal.status IN ('done', 'dropped') THEN 'planned'
                       ELSE goal.status END,
