@@ -13,13 +13,17 @@ export const backupFile = z.object({
 
 type TableInfo = {
   columns: Map<string, { generated: boolean; identity: boolean }>;
-  deps: string[];
+  /** Its foreign keys to other tables, one entry per column. */
+  links: { column: string; parent: string }[];
 };
 
 // Bookkeeping of the migration runner; the export leaves it out, so the import never touches it.
 export const skippedTables = new Set(['schema_migrations']);
 export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
-const refuse = (error: string): Reply => ({ status: 400, body: { error } });
+const refuse = (error: string, more: { missingTables?: string[] } = {}): Reply => ({
+  status: 400,
+  body: { error, ...more },
+});
 
 async function readSchema(client: PoolClient) {
   const tables = new Map<string, TableInfo>();
@@ -28,7 +32,7 @@ async function readSchema(client: PoolClient) {
      WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name`,
   );
   for (const { name } of names.rows)
-    if (!skippedTables.has(name)) tables.set(name, { columns: new Map(), deps: [] });
+    if (!skippedTables.has(name)) tables.set(name, { columns: new Map(), links: [] });
   const columns = await client.query<{
     table: string;
     column: string;
@@ -44,15 +48,16 @@ async function readSchema(client: PoolClient) {
       generated: row.generated,
       identity: row.identity,
     });
-  const links = await client.query<{ child: string; parent: string }>(
-    `SELECT child.relname AS child, parent.relname AS parent FROM pg_constraint
+  const links = await client.query<{ child: string; column: string; parent: string }>(
+    `SELECT child.relname AS child, attname AS column, parent.relname AS parent FROM pg_constraint
      JOIN pg_class child ON child.oid = conrelid
      JOIN pg_class parent ON parent.oid = confrelid
      JOIN pg_namespace ns ON ns.oid = child.relnamespace
+     JOIN pg_attribute ON attrelid = conrelid AND attnum = ANY (conkey)
      WHERE contype = 'f' AND ns.nspname = 'public'`,
   );
-  for (const { child, parent } of links.rows)
-    if (child !== parent && tables.has(parent)) tables.get(child)?.deps.push(parent);
+  for (const { child, column, parent } of links.rows)
+    if (child !== parent && tables.has(parent)) tables.get(child)?.links.push({ column, parent });
   return tables;
 }
 
@@ -63,7 +68,7 @@ function insertOrder(tables: Map<string, TableInfo>) {
   const visit = (name: string) => {
     if (seen.has(name)) return;
     seen.add(name);
-    for (const parent of tables.get(name)?.deps ?? []) visit(parent);
+    for (const { parent } of tables.get(name)?.links ?? []) visit(parent);
     order.push(name);
   };
   for (const name of tables.keys()) visit(name);
@@ -81,34 +86,102 @@ function problem(file: z.infer<typeof backupFile>, schema: Map<string, TableInfo
       for (const key of Object.keys(row))
         if (!table.columns.has(key)) return `Unknown column "${key}" in table "${name}"`;
   }
-  // The restore empties every table, so a table the file does not name would lose its rows unnoticed (#524). An
-  // export always names every table, empty ones as []; an older file lacks the tables later migrations added.
-  const missing = [...schema.keys()].filter((name) => !Object.hasOwn(file.tables, name));
-  if (missing.length > 0)
-    return `The file lacks these tables, and restoring it would delete their data: ${missing.join(', ')}. To restore anyway, add each one to "tables" in the file as an empty list, for example "${missing[0]}": []`;
+  // An export names every table there was, empty ones as [], so an older file cannot point into a table it lacks.
+  for (const [name, rows] of Object.entries(file.tables))
+    for (const { column, parent } of schema.get(name)?.links ?? [])
+      if (!Object.hasOwn(file.tables, parent) && rows.some((row) => (row[column] ?? null) !== null))
+        return `The file is not complete: rows of "${name}" belong to "${parent}", which the file lacks`;
   return null;
+}
+
+const nameList = (names: string[]) => names.map((name) => `"${name}"`).join(', ');
+
+/** The SQLSTATE of a database error, or '' for anything else. */
+const sqlState = (error: unknown) => {
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : '';
+};
+
+/**
+ * Copies the current rows of `names` aside, exactly as stored, and returns the copy's name by table. TRUNCATE has to
+ * empty these tables too, because they refer to the ones being replaced. `row_security = off` makes the database refuse
+ * the read instead of silently leaving out rows of other users. The lock keeps out rows saved in between.
+ */
+async function setAside(client: PoolClient, names: string[]) {
+  const copies = new Map<string, string>();
+  if (names.length === 0) return copies;
+  await client.query(`LOCK TABLE ${names.map(quote).join(', ')} IN ACCESS EXCLUSIVE MODE`);
+  await client.query('SET LOCAL row_security = off');
+  for (const [index, name] of names.entries()) {
+    const copy = `pg_temp.restore_kept_${index}`;
+    await client.query(
+      `CREATE TEMP TABLE restore_kept_${index} ON COMMIT DROP AS SELECT * FROM public.${quote(name)}`,
+    );
+    copies.set(name, copy);
+  }
+  await client.query('SET LOCAL row_security = on');
+  return copies;
 }
 
 /**
  * Replaces every table with the file's rows (#406): checks the file against the live schema first, empties all
  * tables, inserts in foreign-key order and moves each identity sequence past its highest id. Runs in the caller's
  * transaction; any 400 reply makes it roll back, so a bad file changes nothing.
+ *
+ * An older export lacks the tables later migrations added. It is refused with their names (#524), unless `keepMissing`
+ * says to go on: then those tables keep their current rows (#577). They go back in with the others, so the database
+ * checks their foreign keys against the restored rows.
  */
 export async function restoreBackup(
   client: PoolClient,
   file: z.infer<typeof backupFile>,
+  { keepMissing = false } = {},
 ): Promise<Reply> {
   const schema = await readSchema(client);
   const reason = problem(file, schema);
   if (reason) return refuse(reason);
+  const missing = [...schema.keys()].filter((name) => !Object.hasOwn(file.tables, name));
+  if (missing.length > 0 && !keepMissing)
+    return refuse(
+      `The file has no data for these tables, as in an export made before they were added: ${missing.join(', ')}`,
+      { missingTables: missing },
+    );
 
+  let copies: Map<string, string>;
+  try {
+    copies = await setAside(client, missing);
+  } catch (error) {
+    // insufficient_privilege: row-level security would hide rows from the copy.
+    if (sqlState(error) === '42501')
+      return refuse(`The current rows of ${nameList(missing)} cannot be kept: not all can be read`);
+    throw error;
+  }
   await client.query(`TRUNCATE ${[...schema.keys()].map(quote).join(', ')} RESTART IDENTITY`);
   const restored: Record<string, number> = {};
   for (const name of insertOrder(schema)) {
+    const table = schema.get(name)!;
+    const copy = copies.get(name);
+    if (copy) {
+      const list = [...table.columns]
+        .filter(([, info]) => !info.generated)
+        .map(([column]) => quote(column))
+        .join(', ');
+      try {
+        await client.query(
+          `INSERT INTO ${quote(name)} (${list}) OVERRIDING SYSTEM VALUE SELECT ${list} FROM ${copy}`,
+        );
+      } catch (error) {
+        if (sqlState(error) !== '23503') throw error;
+        const parents = [...new Set(table.links.map(({ parent }) => parent))];
+        return refuse(
+          `The current rows of "${name}" cannot be kept: some belong to rows of ${nameList(parents)} that the file does not have. Nothing was changed`,
+        );
+      }
+      continue;
+    }
     const rows = file.tables[name] ?? [];
     restored[name] = rows.length;
     if (rows.length === 0) continue;
-    const table = schema.get(name)!;
     const used = [...table.columns].filter(
       ([column, info]) => !info.generated && rows.some((row) => column in row),
     );
@@ -122,9 +195,8 @@ export async function restoreBackup(
         [JSON.stringify(rows)],
       );
     } catch (error) {
-      const code = (error as { code?: unknown }).code;
       // Class 22 (bad value) and 23 (constraint): the file does not fit the data model.
-      if (typeof code === 'string' && (code.startsWith('22') || code.startsWith('23')))
+      if (/^2[23]/.test(sqlState(error)))
         return refuse(`Table "${name}" has rows the database refuses: ${(error as Error).message}`);
       throw error;
     }
@@ -136,5 +208,5 @@ export async function restoreBackup(
           `SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(max(${quote(column)}), 0) + 1, false) FROM ${quote(name)}`,
           [quote(name), column],
         );
-  return { status: 200, body: { restored } };
+  return { status: 200, body: { restored, kept: missing } };
 }

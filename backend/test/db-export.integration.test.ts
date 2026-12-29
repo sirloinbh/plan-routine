@@ -158,9 +158,47 @@ test(
             body: { version: 1, tables: older },
           });
           assert.equal(lacking.status, 400);
-          assert.match(String(lacking.data['error']), /lacks these tables.*goal_metrics/);
-          const kept = await client.query('SELECT 1 FROM goal_metrics WHERE key = $1', [levelKey]);
-          assert.equal(kept.rowCount, 1);
+          assert.deepEqual(lacking.data['missingTables'], ['goal_metrics']);
+          const metric = async () =>
+            (await client.query('SELECT * FROM goal_metrics WHERE key = $1', [levelKey])).rows;
+          const current = await metric();
+          assert.equal(current.length, 1);
+
+          // #577: told to keep them, the same file restores and the metric stays exactly as it was.
+          const kept = await call('/api/export/import?keepMissing=true', {
+            method: 'POST',
+            body: { version: 1, tables: older },
+          });
+          assert.equal(kept.status, 200, JSON.stringify(kept.data));
+          assert.deepEqual(kept.data['kept'], ['goal_metrics']);
+          assert.deepEqual(await metric(), current);
+
+          // Checks without their routines cannot come from an export.
+          const { routines: _, ...damaged } = tables;
+          const broken = await call('/api/export/import?keepMissing=true', {
+            method: 'POST',
+            body: { version: 1, tables: damaged },
+          });
+          assert.equal(broken.status, 400);
+          assert.match(String(broken.data['error']), /not complete/);
+
+          // The kept checks belong to a routine the file does not have: refused, and nothing changes.
+          const orphaned = await call('/api/export/import?keepMissing=true', {
+            method: 'POST',
+            body: {
+              version: 1,
+              tables: Object.fromEntries(
+                Object.entries(tables)
+                  .filter(([name]) => name !== 'routine_checks')
+                  .map(([name, list]) => [name, name === 'routines' ? [] : list]),
+              ),
+            },
+          });
+          assert.equal(orphaned.status, 400);
+          assert.match(String(orphaned.data['error']), /routine_checks.*cannot be kept/);
+          const now = (await call('/api/export')).data['tables'] as Record<string, unknown[]>;
+          assert.deepEqual(now['routines'], tables['routines']);
+          assert.deepEqual(now['routine_checks'], tables['routine_checks']);
         } finally {
           await client.query('DELETE FROM goal_metrics WHERE key = $1', [levelKey]);
         }

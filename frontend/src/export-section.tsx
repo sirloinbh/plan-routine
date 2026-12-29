@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { downloadBlob } from './components/file-field/download-blob';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
@@ -32,15 +33,20 @@ const files = [
 const fileName = (response: Response, fallback: string) =>
   /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? fallback;
 
-async function failure(response: Response, fallback = 'Could not download the file') {
-  if (response.status === 401) return 'Your sign-in has ended. Reload the page and sign in again';
+/** Why the server refused, and the tables an older export has no data for when that is the reason (#577). */
+async function refusal(response: Response, fallback: string) {
+  const ended = 'Your sign-in has ended. Reload the page and sign in again';
+  if (response.status === 401) return { message: ended, missing: [] };
   try {
-    const { error } = (await response.json()) as { error?: unknown };
-    if (typeof error === 'string' && error) return error;
+    const body = (await response.json()) as { error?: unknown; missingTables?: unknown };
+    return {
+      message: typeof body.error === 'string' && body.error ? body.error : fallback,
+      missing: Array.isArray(body.missingTables) ? body.missingTables.map(String) : [],
+    };
   } catch {
     // An answer that is not JSON has no message to show.
+    return { message: fallback, missing: [] };
   }
-  return fallback;
 }
 
 // Downloads of the user's own data. A plain link would save an error page as the file when the request
@@ -56,7 +62,7 @@ export function ExportSection() {
     try {
       const response = await fetch(file.path);
       if (!response.ok) {
-        error(await failure(response));
+        error((await refusal(response, 'Could not download the file')).message);
         return;
       }
       const blob = await response.blob();
@@ -71,29 +77,44 @@ export function ExportSection() {
   };
 
   const restoreFile = useRef<HTMLInputElement>(null);
+  const restoreButton = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState('');
+  // An older export that waits for the answer whether to go on without the tables it lacks.
+  const [older, setOlder] = useState<{ content: string; missing: string[] }>();
+  const [asking, setAsking] = useState(false);
 
   // #406: replaces every row with the file's, so the user types RESTORE first.
   const restore = async () => {
     const file = restoreFile.current?.files?.[0];
     if (busy || !file || confirmation !== 'RESTORE') return;
+    await send(() => file.text());
+  };
+
+  const send = async (read: () => Promise<string>, keep: string[] = []) => {
     setBusy('restore');
     clear();
     try {
-      const response = await fetch('/api/export/import', {
+      const content = await read();
+      const query = keep.length > 0 ? '?keepMissing=true' : '';
+      const response = await fetch(`/api/export/import${query}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: await file.text(),
+        body: content,
       });
       if (response.status === 413) {
         error('The file is larger than 50 MB, so it cannot be restored here');
         return;
       }
       if (!response.ok) {
-        error(await failure(response, 'Could not restore the file'));
+        const { message, missing } = await refusal(response, 'Could not restore the file');
+        if (missing.length > 0) {
+          setOlder({ content, missing });
+          setAsking(true);
+        } else error(message);
         return;
       }
-      status('Restored. Reload the page to see the restored data');
+      const kept = keep.length > 0 ? `. Kept as they were: ${keep.join(', ')}` : '';
+      status(`Restored${kept}. Reload the page to see the restored data`);
       setConfirmation('');
       if (restoreFile.current) restoreFile.current.value = '';
     } catch {
@@ -148,6 +169,7 @@ export function ExportSection() {
           />
           <div>
             <Button
+              ref={restoreButton}
               type="button"
               variant="outline"
               disabled={busy !== null || confirmation !== 'RESTORE'}
@@ -158,6 +180,22 @@ export function ExportSection() {
             </Button>
           </div>
         </div>
+        <ConfirmDialog
+          open={asking}
+          onOpenChange={setAsking}
+          returnFocusRef={restoreButton}
+          title="Restore an older export?"
+          description={
+            <>
+              The file has no data for: <strong>{older?.missing.join(', ')}</strong>. These keep
+              their current data. Everything else is replaced with the file&apos;s data.
+            </>
+          }
+          confirmLabel="Restore"
+          onConfirm={() => {
+            if (older) void send(() => Promise.resolve(older.content), older.missing);
+          }}
+        />
         <Notice notice={notice} />
       </CardContent>
     </Card>

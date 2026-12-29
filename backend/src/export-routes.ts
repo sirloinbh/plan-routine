@@ -1,5 +1,6 @@
 import express, { type Request, type Response, Router } from 'express';
 import type { Pool } from 'pg';
+import { z } from 'zod/v4';
 
 import { listCheckExportRows, listDiaryExportRows, readAllTables } from './data/export.js';
 import { backupFile, restoreBackup } from './data/export-import.js';
@@ -7,6 +8,9 @@ import { toCsv } from './export-csv.js';
 import { inTransaction } from './transaction.js';
 
 export const exportVersion = 1;
+
+// `keepMissing=true`: go on with an older export, and keep the current rows of the tables it lacks (#577).
+export const importQuery = z.object({ keepMissing: z.enum(['true', 'false']).optional() });
 
 // POST /api/export/import (#406): restores a file made by GET /api/export, replacing all data in one transaction.
 export function exportImportRoute(pool: Pool) {
@@ -19,7 +23,15 @@ export function exportImportRoute(pool: Pool) {
         .json({ error: 'The file is not an export of this app (expected version and tables)' });
       return;
     }
-    const reply = await inTransaction(pool, (client) => restoreBackup(client, parsed.data));
+    const query = importQuery.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: 'keepMissing must be true or false' });
+      return;
+    }
+    const keepMissing = query.data.keepMissing === 'true';
+    const reply = await inTransaction(pool, (client) =>
+      restoreBackup(client, parsed.data, { keepMissing }),
+    );
     res.setHeader('Cache-Control', 'no-store');
     res.status(reply.status).json(reply.body);
   });
