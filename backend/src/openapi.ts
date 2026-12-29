@@ -256,14 +256,14 @@ export const operations: Record<string, Operation> = {
 
   'GET /api/export': {
     summary:
-      'Download every table (found at request time, migration bookkeeping left out) as one versioned JSON file; real data, never cached',
+      'Download every table (found at request time; migration bookkeeping and stored create answers left out), with the signed-in user’s rows of the per-user ones, as one versioned JSON file; real data, never cached',
     status: [200],
   },
   'POST /api/export/import': {
     body: ['ExportFile', backupFile],
     query: importQuery,
     summary:
-      'Restore a file made by GET /api/export: replaces every table in one transaction and restarts the id sequences; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400). A file that lacks tables, as an older export does, is refused with their names in `missingTables`; with `keepMissing=true` it is restored and those tables keep their current rows',
+      'Restore a file made by GET /api/export: replaces the signed-in user’s data in one transaction, and every restored row belongs to that user; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400). A file that lacks tables, as an older export does, is refused with their names in `missingTables`; with `keepMissing=true` it is restored and those tables keep their current rows',
     status: [200, 400],
     response: [
       'ExportRestored',

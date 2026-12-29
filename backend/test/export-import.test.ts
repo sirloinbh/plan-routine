@@ -29,7 +29,7 @@ function fakeClient(links: { child: string; column: string; parent: string }[] =
 }
 
 const changes = (statements: string[]) =>
-  statements.filter((sql) => /^\s*(TRUNCATE|INSERT)/.test(sql));
+  statements.filter((sql) => /^\s*(DELETE|INSERT)/.test(sql));
 
 test('a restore refuses a file with no tables before it changes anything (#524)', async () => {
   const { client, statements } = fakeClient();
@@ -58,7 +58,7 @@ test('a restore accepts a table the file names as an empty list (#524)', async (
     status: 200,
     body: { restored: { routines: 1, user_settings: 0 }, kept: [] },
   });
-  assert.equal(changes(statements).length, 2);
+  assert.equal(changes(statements).length, 3);
 });
 
 test('keepMissing copies the rows of a missing table aside before the tables are emptied (#577)', async () => {
@@ -76,7 +76,7 @@ test('keepMissing copies the rows of a missing table aside before the tables are
   const steps = [
     /^LOCK/,
     /^CREATE TEMP TABLE .*"user_settings"/,
-    /^TRUNCATE/,
+    /^DELETE FROM "user_settings"/,
     /INTO "user_settings".*restore_kept_0/,
   ];
   const order = steps.map(at);

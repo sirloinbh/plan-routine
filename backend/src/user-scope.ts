@@ -21,8 +21,8 @@ const current = new AsyncLocalStorage<{ userId: string; owner: boolean }>();
  */
 export type Access = { ownerUserId: string | undefined; isolated: boolean };
 
-// Paths that still hold single-owner data (no user_id yet) or read and replace every table: the Level module and the
-// whole-database backup and restore (GET and POST /api/export itself; the CSV files below it are the user's own).
+// Paths that hold single-owner data (no user_id): the Level module, and the backup and restore, which include its
+// tables (GET and POST /api/export itself; the CSV files below it are the user's own).
 // Express matches routes without regard to letter case, so the comparison does too (#522).
 const isOwnerOnlyPath = (requestPath: string) => {
   const path = requestPath.toLowerCase();
