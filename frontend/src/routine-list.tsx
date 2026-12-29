@@ -9,7 +9,7 @@ import { Notice } from './components/ui/notice';
 import { NumberInput } from './components/ui/number-input';
 import { Spinner } from './components/ui/spinner';
 import { usedValues } from './lib/used-values';
-import { droppedRoutine } from './routine-order';
+import { dailyCategories } from './routine-groups';
 import { amountText, fullWeekdayNames, scheduleText, weekdayNames } from './routine-schedule';
 import type { Routine } from './routines';
 import { noSchedule, type RoutineList, type RoutineNotice } from './use-routine-list';
@@ -113,17 +113,14 @@ export function RoutineItems({
       draftKey,
     );
   return (
-    // #413 Drag a routine by its grip, or move it with the keyboard from the grip; Up and Down stay as buttons. A drop is
-    // one request with the new place (the server numbers the group again).
+    // #413 Drag a routine by its grip, or move it with the keyboard from the grip; Up and Down stay as buttons. The new
+    // order shows at once and is saved as one request with the new place (#549).
     <SortableList
       label="Routines"
       items={routines}
       getId={(routine) => String(routine.id)}
       getLabel={(routine) => routine.name}
-      onChange={(next) => {
-        const drop = droppedRoutine(routines, next);
-        if (drop && !busy) void list.moveTo(drop.routine, drop.position);
-      }}
+      onChange={(next) => list.reorder(routines, next)}
       renderItem={(routine) => {
         const index = routines.findIndex((item) => item.id === routine.id);
         const row = (
@@ -145,10 +142,23 @@ export function RoutineItems({
                   autoFocus
                   value={editing.name}
                   maxLength={100}
-                  onChange={(event) =>
-                    list.setEditing({ id: routine.id, name: event.target.value })
-                  }
+                  onChange={(event) => list.setEditing({ ...editing, name: event.target.value })}
                 />
+                {routine.cadence === 'daily' && (
+                  <NativeSelect
+                    aria-label={`Category of ${routine.name}`}
+                    value={editing.category ?? ''}
+                    onChange={(event) =>
+                      list.setEditing({ ...editing, category: event.target.value })
+                    }
+                  >
+                    {dailyCategories.map((category) => (
+                      <option key={category.key} value={category.key}>
+                        {category.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
                 <Button type="submit" disabled={busy}>
                   {list.pending === 'rename' && <Spinner size="sm" label="Saving" />}
                   Save
@@ -200,7 +210,12 @@ export function RoutineItems({
                     onClick={() => {
                       list.setAmountEditing(null);
                       list.setScheduleEditing(null);
-                      list.setEditing({ id: routine.id, name: routine.name });
+                      list.setEditing({
+                        id: routine.id,
+                        name: routine.name,
+                        category: routine.category,
+                        openedIn: routine.category,
+                      });
                     }}
                   >
                     Rename

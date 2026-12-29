@@ -383,7 +383,8 @@ export const operations: Record<string, Operation> = {
     response: ['SavedRoutine', schemas.routineAnswer],
   },
   'PATCH /api/routines/:id': {
-    summary: 'Rename an active routine',
+    summary:
+      'Rename an active routine; `category` moves a daily routine to the end of another category',
     body: ['RoutineRename', renameInput],
     status: [200, 400, 404],
     response: ['SavedRoutine', schemas.routineAnswer],

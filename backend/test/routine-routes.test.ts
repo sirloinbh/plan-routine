@@ -104,6 +104,36 @@ test('renaming trims the name and a missing routine is an English 404', async ()
   assert.deepEqual(must(queries[0]).params, ['Wake at 6:30', 1]);
 });
 
+test('a daily routine moves to another category; a weekly one is refused (#546)', async () => {
+  let cadence = 'daily';
+  const updates: unknown[][] = [];
+  const query = async (sql: string, params: unknown[] = []) => {
+    if (sql.includes('FOR UPDATE'))
+      return { rows: params[0] === 1 ? [{ cadence, weekdays: null, timesPerWeek: null }] : [] };
+    if (!sql.startsWith('UPDATE routines')) return { rows: [] };
+    updates.push(params);
+    return { rows: [{ ...wake, category: params[2] }] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) } as unknown as Pool;
+  await withApi(pool, async (call) => {
+    const patch = (id: number, category: unknown) =>
+      call(`/api/routines/${id}`, { method: 'PATCH', body: { name: 'Stretch', category } });
+    const moved = await patch(1, 'exercise');
+    assert.equal(moved.status, 200);
+    expectResponse(operations, 'PATCH /api/routines/:id', moved);
+    assert.equal((moved.data['routine'] as { category: string }).category, 'exercise');
+    assert.equal((await patch(99, 'exercise')).status, 404);
+    const unknown = await patch(1, 'sleep');
+    assert.equal(unknown.status, 400);
+    assert.equal(unknown.data['error'], 'Invalid daily routine category');
+    cadence = 'weekly';
+    const weekly = await patch(1, 'exercise');
+    assert.equal(weekly.status, 400);
+    assert.equal(weekly.data['error'], 'Only daily routines can have a category');
+  });
+  assert.deepEqual(updates, [['Stretch', 1, 'exercise']]);
+});
+
 test('archiving a missing routine is an English 404', async () => {
   const { pool } = scriptedPool({ rows: [] });
   await withApi(pool, async (call) => {

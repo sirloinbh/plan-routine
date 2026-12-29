@@ -50,6 +50,10 @@ export const routineCadence = z.enum(cadences, {
   error: 'Routine cadence must be daily, weekly, four-week, or twelve-week',
 });
 
+export const routineCategory = z.enum(routineCategories, {
+  error: 'Invalid daily routine category',
+});
+
 // Not .min()/.max(): those also run on a non-string with a length and add a second message.
 export const routineName = z
   .string({
@@ -82,7 +86,7 @@ export const routineInput = z
     {
       name: routineName,
       cadence: routineCadence,
-      category: z.enum(routineCategories, { error: 'Invalid daily routine category' }).nullish(),
+      category: routineCategory.nullish(),
       // Daily routines only: the days of the week it applies to (0 = Sunday ... 6 = Saturday).
       weekdays: routineWeekdays.nullish(),
       // An optional unit ("pages") and target amount; checks of the routine can then carry an amount (#246).

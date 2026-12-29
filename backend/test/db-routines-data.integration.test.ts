@@ -8,6 +8,7 @@ import {
   listRoutines,
   moveRoutine,
   type NewRoutine,
+  renameInCategory,
   renameRoutine,
   restoreRoutine,
 } from '../src/data/routines.js';
@@ -91,6 +92,47 @@ test(
         await assert.rejects(restoreRoutine(pool, first.id), { status: 404 });
       } finally {
         if (ids.length) await pool.query('DELETE FROM routines WHERE id = ANY($1)', [ids]);
+      }
+    }),
+);
+
+test(
+  'a daily routine moved to another category goes to its end and keeps its checks (#546)',
+  { skip: !url, timeout: 30_000 },
+  () =>
+    withClient(async (client, pool) => {
+      const ids: number[] = [];
+      try {
+        const care = await insertRoutine(pool, base('Move care'));
+        const study = await insertRoutine(pool, { ...base('Move study'), category: 'study' });
+        ids.push(care.id, study.id);
+        await client.query(
+          "INSERT INTO routine_checks (routine_id, period_start) VALUES ($1, '2026-10-21')",
+          [care.id],
+        );
+        const move = async (category: string) =>
+          (
+            await inTransaction(pool, async (tx) => ({
+              status: 200,
+              body: await renameInCategory(tx, care.id, 'Moved', category),
+            }))
+          ).body as { name: string; category: string; sortOrder: number };
+        const moved = await move('study');
+        assert.deepEqual(
+          [moved.name, moved.category, moved.sortOrder],
+          ['Moved', 'study', study.sortOrder + 1],
+        );
+        // The same request again changes nothing.
+        assert.equal((await move('study')).sortOrder, moved.sortOrder);
+        const checks = await client.query('SELECT 1 FROM routine_checks WHERE routine_id = $1', [
+          care.id,
+        ]);
+        assert.equal(checks.rowCount, 1);
+      } finally {
+        await client.query('DELETE FROM routine_checks WHERE routine_id = ANY($1::bigint[])', [
+          ids,
+        ]);
+        await client.query('DELETE FROM routines WHERE id = ANY($1::bigint[])', [ids]);
       }
     }),
 );

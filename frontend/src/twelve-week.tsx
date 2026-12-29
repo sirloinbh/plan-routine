@@ -586,6 +586,7 @@ export function TwelveWeek() {
         cadence="twelve_week"
         name="12-week"
         periodName="This period"
+        previousName="The previous period"
         emptyHint="Add something to do once every 12 weeks below."
       />
       {reviewed.map(pastCard)}
