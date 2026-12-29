@@ -32,7 +32,7 @@ const files = [
 const fileName = (response: Response, fallback: string) =>
   /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? fallback;
 
-async function failure(response: Response) {
+async function failure(response: Response, fallback = 'Could not download the file') {
   if (response.status === 401) return 'Your sign-in has ended. Reload the page and sign in again';
   try {
     const { error } = (await response.json()) as { error?: unknown };
@@ -40,7 +40,7 @@ async function failure(response: Response) {
   } catch {
     // An answer that is not JSON has no message to show.
   }
-  return 'Could not download the file';
+  return fallback;
 }
 
 // Downloads of the user's own data. A plain link would save an error page as the file when the request
@@ -85,8 +85,12 @@ export function ExportSection() {
         headers: { 'Content-Type': 'application/json' },
         body: await file.text(),
       });
+      if (response.status === 413) {
+        error('The file is larger than 50 MB, so it cannot be restored here');
+        return;
+      }
       if (!response.ok) {
-        error(await failure(response));
+        error(await failure(response, 'Could not restore the file'));
         return;
       }
       status('Restored. Reload the page to see the restored data');
@@ -128,7 +132,7 @@ export function ExportSection() {
           <p className="text-body-sm font-semibold">Restore from a JSON file</p>
           <p className="text-body-sm">
             This <strong>replaces all your data</strong> with the file&apos;s. Download a copy
-            first. Type <code>RESTORE</code> to confirm.
+            first. The file can be up to 50 MB. Type <code>RESTORE</code> to confirm.
           </p>
           <Input
             ref={restoreFile}
