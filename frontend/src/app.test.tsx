@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -238,6 +238,16 @@ test('four tabs stay at the bottom and More opens every page under Do, Plan and 
   expect(
     within(screen.getByRole('navigation', { name: 'Main tabs' })).getAllByRole('link')[0],
   ).not.toHaveAttribute('aria-current');
+});
+
+test('closing the More sheet returns the focus to More (#550)', async () => {
+  health({ today: '2026-10-26' });
+  render(<App />);
+  const more = screen.getByRole('button', { name: 'More' });
+  fireEvent.click(more);
+  const sheet = await screen.findByRole('dialog', { name: 'All pages' });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(more).toHaveFocus());
 });
 
 test('the main menu opens the weekly routine page', async () => {

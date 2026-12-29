@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
@@ -11,6 +11,7 @@ import { Notice } from './components/ui/notice';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
+import { useReturnFocus } from './lib/use-return-focus';
 import { PlanForm, type PlanFormTarget } from './plan-form';
 import {
   formatRange,
@@ -23,13 +24,15 @@ import {
   statusVariants,
 } from './plans-data';
 
+type EditPlan = (plan: Plan, event: MouseEvent<HTMLElement>) => void;
+
 function PlanRow({
   plan,
   onEdit,
   onDelete,
 }: {
   plan: Plan;
-  onEdit: (plan: Plan) => void;
+  onEdit: EditPlan;
   onDelete: (plan: Plan) => Promise<unknown>;
 }) {
   // The failure shows inside the confirm dialog, which hides the rest of the page from screen readers while open.
@@ -54,7 +57,7 @@ function PlanRow({
             variant="outline"
             size="sm"
             aria-label={`Edit ${plan.title}`}
-            onClick={() => onEdit(plan)}
+            onClick={(event) => onEdit(plan, event)}
           >
             Edit
           </Button>
@@ -95,7 +98,7 @@ function HorizonPlans({
   onLoaded,
 }: {
   horizon: (typeof horizons)[number];
-  onEdit: (plan: Plan) => void;
+  onEdit: EditPlan;
   onDelete: (plan: Plan) => Promise<unknown>;
   onLoaded: (periodStart: string | undefined) => void;
 }) {
@@ -159,6 +162,9 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
   // The start of the period the open tab shows, so a new plan lands in what the owner is looking at.
   const [periodStart, setPeriodStart] = useState<string | undefined>(undefined);
   const { notice, status, clear } = useNotice();
+  // The form opens by state, so its opener is remembered here; a plan that left the list hands over to Add plan (#550).
+  const addButton = useRef<HTMLButtonElement>(null);
+  const { remember, onCloseAutoFocus } = useReturnFocus(addButton);
   const remove = useApiMutation<{ id: number }, Plan>(
     (plan) => ({ path: `${plansPath}/${plan.id}`, method: 'DELETE' }),
     { invalidate: [apiKey(plansPath)] },
@@ -187,9 +193,11 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
           }}
         />
         <Button
+          ref={addButton}
           type="button"
-          onClick={() => {
+          onClick={(event) => {
             clear();
+            remember(event);
             setForm({ horizon: selected, periodStart: periodStart ?? '' });
           }}
         >
@@ -200,8 +208,9 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
       <HorizonPlans
         key={horizon.value}
         horizon={horizon}
-        onEdit={(plan) => {
+        onEdit={(plan, event) => {
           clear();
+          remember(event);
           setForm({ plan });
         }}
         onDelete={deletePlan}
@@ -213,6 +222,7 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
           key={'plan' in form ? form.plan.id : 'new'}
           target={form}
           onClose={() => setForm(null)}
+          onCloseAutoFocus={onCloseAutoFocus}
           onSaved={(plan, added) => {
             setForm(null);
             // The plan shows on its own tab; the lists reload through the invalidation.

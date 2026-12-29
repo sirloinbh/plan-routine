@@ -41,7 +41,13 @@ const positions = Array.from({ length: 9 }, (_, index) => index);
 const outerBlocks = positions.filter((block) => block !== centre);
 
 /** Asks for a title, creates the Mandalart (with its 81 empty cells) and opens it in edit mode. */
-export function NewMandalartDialog({ onClose }: { onClose: () => void }) {
+export function NewMandalartDialog({
+  onClose,
+  onCloseAutoFocus,
+}: {
+  onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
+}) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState<string | undefined>(undefined);
@@ -71,7 +77,7 @@ export function NewMandalartDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !create.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>New Mandalart</DialogTitle>
           <DialogDescription>Give it a title. You fill in the goals next.</DialogDescription>

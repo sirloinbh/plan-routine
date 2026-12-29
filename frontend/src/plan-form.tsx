@@ -68,10 +68,13 @@ export function PlanForm({
   target,
   onClose,
   onSaved,
+  onCloseAutoFocus,
 }: {
   target: PlanFormTarget;
   onClose: () => void;
   onSaved: (plan: Plan, added: boolean) => void;
+  /** Sends the focus back to the button that opened the form (`useReturnFocus` of the page). */
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const editing = 'plan' in target ? target.plan : undefined;
   const [initial] = useState<Fields>(() =>
@@ -155,7 +158,7 @@ export function PlanForm({
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && close()}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit plan' : 'Add plan'}</DialogTitle>
             <DialogDescription>

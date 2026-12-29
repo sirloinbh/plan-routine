@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { BottomTabBar } from './components/layout/bottom-tab-bar';
@@ -11,6 +11,7 @@ import {
   SheetTitle,
 } from './components/ui/sheet';
 import { ICON_SIZE, MoreIcon } from './lib/icons';
+import { useReturnFocus } from './lib/use-return-focus';
 import { cn } from './lib/utils';
 import { type NavGroup, navOrder, tabItems } from './nav-order';
 
@@ -41,17 +42,32 @@ function SheetLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void
 export function PhoneNav({ groups, others }: { groups: NavGroup[]; others: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const all = navOrder(groups, others);
+  // More is the only button in the bar (the tabs are links), and the kit bar gives no ref to it (#550).
+  const bar = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const { remember, onCloseAutoFocus } = useReturnFocus(moreButton);
+  const openMore = () => {
+    moreButton.current = bar.current?.querySelector('button') ?? null;
+    if (moreButton.current) remember(moreButton.current);
+    setOpen(true);
+  };
   const close = () => setOpen(false);
   return (
     <>
-      <BottomTabBar
-        label="Main tabs"
-        items={tabItems(all)}
-        more={{ onClick: () => setOpen(true), icon: MoreIcon }}
-        className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] md:hidden"
-      />
+      <div ref={bar}>
+        <BottomTabBar
+          label="Main tabs"
+          items={tabItems(all)}
+          more={{ onClick: openMore, icon: MoreIcon }}
+          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] md:hidden"
+        />
+      </div>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto"
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
           <SheetHeader>
             <SheetTitle>All pages</SheetTitle>
             <SheetDescription className="sr-only">Every page, in three groups</SheetDescription>

@@ -12,6 +12,7 @@ import { Notice } from './components/ui/notice';
 import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
+import { useReturnFocus } from './lib/use-return-focus';
 import {
   cellCount,
   type Mandalart,
@@ -30,6 +31,8 @@ const LoadError = ({ error }: { error: unknown }) => (
 
 export function Mandalarts() {
   const [creating, setCreating] = useState(false);
+  const newButtonRef = useRef<HTMLButtonElement>(null);
+  const { remember, onCloseAutoFocus } = useReturnFocus(newButtonRef);
   const query = useApiQuery<{ mandalarts: MandalartSummary[] }>(mandalartsKey, '/api/mandalarts', {
     staleTime: 0,
   });
@@ -45,12 +48,21 @@ export function Mandalarts() {
   if (!query.data) return <LoadingRegion label="Loading Mandalarts" />;
   const { mandalarts } = query.data;
   const newButton = (
-    <Button type="button" onClick={() => setCreating(true)}>
+    <Button
+      ref={newButtonRef}
+      type="button"
+      onClick={(event) => {
+        remember(event);
+        setCreating(true);
+      }}
+    >
       <AddIcon aria-hidden />
       New Mandalart
     </Button>
   );
-  const dialog = creating && <NewMandalartDialog onClose={() => setCreating(false)} />;
+  const dialog = creating && (
+    <NewMandalartDialog onClose={() => setCreating(false)} onCloseAutoFocus={onCloseAutoFocus} />
+  );
   const loadError = query.isError && <LoadError error={query.error} />;
   if (mandalarts.length === 0)
     return (
