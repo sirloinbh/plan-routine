@@ -179,6 +179,30 @@ test('the daily routine page lists all seven categories with empty states', asyn
   }
 });
 
+test('a failed load offers a retry instead of empty categories and add forms (#538)', async () => {
+  routineApi([{ id: 1, name: 'Read 30 min', category: 'reading' }]);
+  const working = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) =>
+      url.startsWith('/api/routines')
+        ? Promise.resolve(
+            new Response(JSON.stringify({ error: 'A server error occurred' }), { status: 500 }),
+          )
+        : working(url, init),
+    ),
+  );
+  render(<DailyRoutines />);
+  expect(await findLive('alert')).toHaveTextContent('A server error occurred');
+  expect(screen.queryByText('No routines yet')).not.toBeInTheDocument();
+  expect(screen.queryByRole('form')).not.toBeInTheDocument();
+
+  vi.stubGlobal('fetch', working);
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the list' }));
+  expect(await screen.findByText('Read 30 min')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Reload the list' })).not.toBeInTheDocument();
+});
+
 test('add forms read as whole English phrases', async () => {
   routineApi();
   render(<DailyRoutines />);
