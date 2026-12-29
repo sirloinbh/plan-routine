@@ -2744,7 +2744,21 @@
     },
     "/api/export/import": {
       "post": {
-        "summary": "Restore a file made by GET /api/export: replaces every table in one transaction and restarts the id sequences; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400)",
+        "summary": "Restore a file made by GET /api/export: replaces every table in one transaction and restarts the id sequences; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400). A file that lacks tables, as an older export does, is refused with their names in `missingTables`; with `keepMissing=true` it is restored and those tables keep their current rows",
+        "parameters": [
+          {
+            "name": "keepMissing",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4309,10 +4323,17 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "kept": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "restored"
+          "restored",
+          "kept"
         ],
         "additionalProperties": false
       },

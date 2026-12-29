@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { ExportSection } from './export-section';
@@ -111,6 +111,41 @@ test('a refused restore shows the server message', async () => {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
   await waitFor(() => expect(getLive('alert')).toHaveTextContent('Unknown table "x"'));
+});
+
+test('an older export names the tables it lacks, and restores only after a yes (#577)', async () => {
+  const answers = [
+    refusal(400, { error: 'No data for these tables', missingTables: ['user_settings', 'plans'] }),
+    refusal(400, { error: 'No data for these tables', missingTables: ['user_settings', 'plans'] }),
+    Promise.resolve({ ok: true, status: 200, headers: new Headers() }),
+  ];
+  setup(() => answers.shift()!);
+  render(<ExportSection />);
+  const content = '{"version":1,"tables":{"routines":[]}}';
+  fireEvent.change(screen.getByLabelText('JSON file to restore'), {
+    target: { files: [jsonFile(content)] },
+  });
+  fireEvent.change(screen.getByLabelText('Type RESTORE to confirm'), {
+    target: { value: 'RESTORE' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  const question = { name: 'Restore an older export?' };
+  let dialog = await screen.findByRole('dialog', question);
+  expect(dialog).toHaveTextContent('user_settings, plans');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  dialog = await screen.findByRole('dialog', question);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+  await waitFor(() =>
+    expect(getLive('status')).toHaveTextContent('Kept as they were: user_settings, plans'),
+  );
+  expect(fetch).toHaveBeenLastCalledWith(
+    '/api/export/import?keepMissing=true',
+    expect.objectContaining({ method: 'POST', body: content }),
+  );
 });
 
 test.each([

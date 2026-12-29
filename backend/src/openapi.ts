@@ -7,6 +7,7 @@ import { periodsQuery } from './app.js';
 import { checkInput, checklistQuery, skipInput } from './check-routes.js';
 import { backupFile } from './data/export-import.js';
 import { diaryInput, diaryQuery } from './diary-routes.js';
+import { importQuery } from './export-routes.js';
 import { goalInput, reviewsInput, routineLinksInput } from './goal-routes.js';
 import { mandalartCellsInput, mandalartTitleInput } from './mandalart-routes.js';
 import { planInput, planPatchInput, planQuery } from './plan-routes.js';
@@ -260,10 +261,14 @@ export const operations: Record<string, Operation> = {
   },
   'POST /api/export/import': {
     body: ['ExportFile', backupFile],
+    query: importQuery,
     summary:
-      'Restore a file made by GET /api/export: replaces every table in one transaction and restarts the id sequences; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400)',
+      'Restore a file made by GET /api/export: replaces every table in one transaction and restarts the id sequences; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400). A file that lacks tables, as an older export does, is refused with their names in `missingTables`; with `keepMissing=true` it is restored and those tables keep their current rows',
     status: [200, 400],
-    response: ['ExportRestored', z.object({ restored: z.record(z.string(), z.number()) })],
+    response: [
+      'ExportRestored',
+      z.object({ restored: z.record(z.string(), z.number()), kept: z.array(z.string()) }),
+    ],
   },
   'GET /api/export/checks.csv': {
     summary: 'Download the routine checks as UTF-8 CSV, formula-like cells neutralized',
