@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { FourWeekRoutines, WeeklyRoutines } from './period-routines';
@@ -56,11 +56,12 @@ function weeklyApi(seed: Seed[] = []) {
           failChecklistLoads -= 1;
           return serverError();
         }
-        const start = weekStart(today);
+        const date = new URL(url, 'http://localhost').searchParams.get('date') ?? today;
+        const start = weekStart(date);
         return reply(200, {
-          date: today,
+          date,
           today,
-          previousDate: addDays(today, -1),
+          previousDate: addDays(date, -1),
           nextDate: null,
           period: { start, end: addDays(start, 6) },
           items: routines.map((r) => ({ ...r, checked: checks.has(`${r.id}/${start}`) })),
@@ -141,7 +142,7 @@ const seed = [
 ];
 
 // The four-week page shares the weekly page's code, so only what differs is checked here.
-function fourWeekApi(remainingDays: number) {
+function fourWeekApi(remainingDays: number, today = '2026-10-22') {
   const writes: { method: string; path: string; body?: unknown | undefined }[] = [];
   const routines = [
     { id: 1, name: 'Wash bedding', cadence: 'four_week', category: null, sortOrder: 0 },
@@ -162,9 +163,9 @@ function fourWeekApi(remainingDays: number) {
       }
       if (url.startsWith('/api/routines')) return reply({ url, routines });
       return reply({
-        date: '2026-10-22',
-        today: '2026-10-22',
-        previousDate: '2026-10-21',
+        date: today,
+        today,
+        previousDate: addDays(today, -1),
         nextDate: null,
         period: { start: '2026-10-18', end: '2026-11-14' },
         remainingDays,
@@ -545,4 +546,110 @@ test('a failed checklist load offers a retry and the routine list still works', 
   expect(screen.getByRole('button', { name: 'Archive Clean' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await box('Clean')).toBeInTheDocument();
+});
+
+// #544 The week before can be opened while its last day is one of the seven days before today.
+test("last week's routine can be checked on the first day of a new week", async () => {
+  fakeClock('2026-10-25');
+  const api = weeklyApi(seed);
+  api.setToday('2026-10-25');
+  render(<WeeklyRoutines />);
+  await box('Clean');
+  expect(screen.queryByRole('button', { name: 'Go to this week' })).not.toBeInTheDocument();
+
+  const previous = screen.getByRole('button', { name: 'Previous period' });
+  previous.focus();
+  fireEvent.click(previous);
+  const heading = await screen.findByRole('heading', {
+    level: 2,
+    name: 'Last week (Oct 18, 2026 – Oct 24, 2026)',
+  });
+  await waitFor(() => expect(heading).toHaveFocus());
+  // Two weeks back is outside the days the server takes.
+  expect(screen.getByRole('button', { name: 'Previous period' })).toBeDisabled();
+  expect(screen.getByRole('region', { name: 'Last week checklist' })).toBeInTheDocument();
+  fireEvent.click(await box('Clean'));
+  await flush();
+  expect(api.checks).toEqual(new Set(['2/2026-10-18']));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Go to this week' }));
+  await screen.findByRole('heading', {
+    level: 2,
+    name: 'This week (Oct 25, 2026 – Oct 31, 2026)',
+  });
+  expect(await box('Clean')).not.toBeChecked();
+});
+
+test('a four-week period that began over a week ago has no previous period to open', async () => {
+  vi.setSystemTime(new Date('2026-10-26T03:00:00Z'));
+  fourWeekApi(19, '2026-10-26');
+  render(<FourWeekRoutines />);
+  await box('Wash bedding');
+  expect(screen.getByRole('button', { name: 'Previous period' })).toBeDisabled();
+});
+
+test('a times-per-week check can be recorded for another day of the week', async () => {
+  const today = '2026-10-22';
+  const days = new Set(['2026-10-19']);
+  const loads: string[] = [];
+  const reply = (body: unknown) =>
+    Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      const { pathname, searchParams } = new URL(url, 'http://localhost');
+      if (init?.method === 'PUT') {
+        days.add(must(pathname.split('/').at(-1)));
+        return reply({});
+      }
+      if (pathname === '/api/routines') return reply({ routines: [] });
+      if (pathname === '/api/project-links') return reply({ projects: [] });
+      const date = searchParams.get('date') ?? today;
+      loads.push(date);
+      const start = weekStart(date);
+      const inWeek = [...days].filter((day) => weekStart(day) === start);
+      return reply({
+        date,
+        today,
+        previousDate: addDays(date, -1),
+        nextDate: null,
+        period: { start, end: addDays(start, 6) },
+        items: [
+          {
+            id: 9,
+            name: 'Run',
+            cadence: 'weekly',
+            category: null,
+            sortOrder: 0,
+            timesPerWeek: 3,
+            weekChecks: inWeek.length,
+            checked: days.has(date),
+          },
+        ],
+      });
+    }),
+  );
+  render(<WeeklyRoutines />);
+  const day = await screen.findByRole('combobox', { name: 'Day to check' });
+  expect(
+    within(day)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Sun, Oct 18', 'Mon, Oct 19', 'Tue, Oct 20', 'Wed, Oct 21', 'Today (Thu, Oct 22)']);
+  fireEvent.change(day, { target: { value: '2026-10-21' } });
+  await waitFor(() => expect(day).toHaveValue('2026-10-21'));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Run/ }));
+  await flush();
+  expect([...days]).toEqual(['2026-10-19', '2026-10-21']);
+  expect(screen.getByText('2/3 this week')).toBeInTheDocument();
+
+  // In the week before, the days end on Saturday and the count is that week's.
+  fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+  expect(await screen.findByText('0/3 last week')).toBeInTheDocument();
+  expect(loads.at(-1)).toBe('2026-10-17');
+  expect(
+    within(screen.getByRole('combobox', { name: 'Day to check' }))
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Thu, Oct 15', 'Fri, Oct 16', 'Sat, Oct 17']);
 });

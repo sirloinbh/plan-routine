@@ -3027,7 +3027,7 @@
     },
     "/api/routines/{id}": {
       "patch": {
-        "summary": "Rename an active routine",
+        "summary": "Rename an active routine; `category` moves a daily routine to the end of another category",
         "parameters": [
           {
             "name": "id",
@@ -7502,6 +7502,18 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "wake",
+              "exercise",
+              "diet",
+              "housework",
+              "care",
+              "study",
+              "reading"
+            ]
           }
         },
         "required": [

@@ -11,6 +11,7 @@ import {
   lockRoutineSchedule,
   mergeWeeklyChecks,
   moveRoutine,
+  renameInCategory,
   renameRoutine,
   restoreRoutine,
   routineColumns,
@@ -25,6 +26,7 @@ import {
   anchorSettingKey,
   normalizeWeekdays,
   routineCadence,
+  routineCategory,
   routineInput,
   routineName,
   routineTarget,
@@ -47,7 +49,11 @@ export const listQuery = z.object({
 export const routineId = pathId('Invalid routine ID');
 
 const idParam = z.object({ id: routineId });
-export const renameInput = z.object({ name: routineName }, badRequest);
+// `category` moves a daily routine to another category; left out, the routine stays where it is (#546).
+export const renameInput = z.object(
+  { name: routineName, category: routineCategory.optional() },
+  badRequest,
+);
 // One step up or down, or straight to a place in the group (`position`, counted from 0: the last place is the
 // number of routines minus one). Dragging a routine five places is one request with `position` (#413).
 export const moveInput = z.union(
@@ -125,8 +131,22 @@ export function routineRoutes(pool: Pool, today: () => string) {
 
   router.patch('/:id', async (req, res) => {
     const { id } = idParam.parse(req.params);
-    const { name } = renameInput.parse(requestBody(req.body));
-    res.json({ routine: await renameRoutine(pool, id, name) });
+    const { name, category } = renameInput.parse(requestBody(req.body));
+    if (category === undefined) {
+      res.json({ routine: await renameRoutine(pool, id, name) });
+      return;
+    }
+    const reply = await inTransaction(pool, async (client) => {
+      const current = await lockRoutineSchedule(client, id);
+      if (!current) throw new HttpError(404, routineNotFound);
+      if (current.cadence !== 'daily')
+        throw new HttpError(400, 'Only daily routines can have a category');
+      return {
+        status: 200,
+        body: { routine: await renameInCategory(client, id, name, category) },
+      };
+    });
+    res.status(reply.status).json(reply.body);
   });
 
   // Swaps the routine with its neighbour, or puts it at a position, and renumbers the group 0..n in one transaction.
