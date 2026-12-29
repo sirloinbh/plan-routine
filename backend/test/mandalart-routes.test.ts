@@ -4,8 +4,10 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { mirrorGrid } from '../src/mandalart-routes.js';
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 type Query = { sql: string; params: unknown[] };
 
@@ -15,7 +17,12 @@ function fakePool(options: { exists?: boolean; cells?: unknown[] } = {}) {
   const queries: Query[] = [];
   const query = async (sql: string, params: unknown[] = []) => {
     queries.push({ sql, params });
-    const row = { id: 7, title: 'Plan', createdAt: 'c', updatedAt: 'u' };
+    const row = {
+      id: 7,
+      title: 'Plan',
+      createdAt: '2026-10-22T01:00:00.000Z',
+      updatedAt: '2026-10-22T02:00:00.000Z',
+    };
     if (sql.startsWith('INSERT INTO mandalarts')) return { rows: [{ ...row, title: params[0] }] };
     if (sql.startsWith('SELECT id, title')) return { rows: exists ? [row] : [] };
     if (sql.startsWith('SELECT block')) return { rows: options.cells ?? [] };
@@ -56,11 +63,12 @@ test('saving cells mirrors the sub-goals and writes all 81 cells in one transact
   must(grid[4])[2] = 'Sub';
   must(grid[2])[4] = 'ignored';
   await withApi(pool, async (call) => {
-    const { status } = await call('/api/mandalarts/7/cells', {
+    const { status, data } = await call('/api/mandalarts/7/cells', {
       method: 'PUT',
       body: { cells: grid },
     });
     assert.equal(status, 200);
+    expectResponse(operations, 'PUT /api/mandalarts/:id/cells', { status, data });
   });
   const insert = queries.find((query) => query.sql.includes('INSERT INTO mandalart_cells'));
   const [, blocks, positions, texts] = insert?.params as [number, number[], number[], string[]];
@@ -139,6 +147,7 @@ test('a created Mandalart comes back with an empty 9x9 grid', async () => {
       body: { title: ' Plan ' },
     });
     assert.equal(status, 201);
+    expectResponse(operations, 'POST /api/mandalarts', { status, data });
     const mandalart = data['mandalart'] as { title: string; cells: string[][] };
     assert.equal(mandalart.title, 'Plan');
     assert.equal(mandalart.cells.length, 9);
@@ -157,7 +166,8 @@ test('reading a Mandalart returns all 81 cells with the centres mirrored', async
     ],
   });
   await withApi(pool, async (call) => {
-    const { data } = await call('/api/mandalarts/7');
+    const { status, data } = await call('/api/mandalarts/7');
+    expectResponse(operations, 'GET /api/mandalarts/:id', { status, data });
     const cells = (data['mandalart'] as { cells: string[][] }).cells;
     assert.equal(cells.flat().length, 81);
     assert.equal(must(cells[6])[4], 'Sub');

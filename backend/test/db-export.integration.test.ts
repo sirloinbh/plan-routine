@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { operations } from '../src/openapi.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 // Rows of every table are counted as the export sees them, so this holds for a table added later too.
 test(
@@ -209,6 +211,7 @@ test(
         await client.query(`DELETE FROM diary_entries`);
         await client.query(`UPDATE routines SET name = 'Changed'`);
         const restored = await call('/api/export/import', { method: 'POST', body: before.data });
+        expectResponse(operations, 'POST /api/export/import', restored);
         assert.equal(restored.status, 200);
         assert.deepEqual((await call('/api/export')).data['tables'], tables);
 

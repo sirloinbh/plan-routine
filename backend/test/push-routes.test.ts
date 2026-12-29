@@ -3,7 +3,9 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
+import { expectResponse } from './standard/response.js';
 
 const vapid = {
   publicKey: 'public-key',
@@ -41,6 +43,7 @@ test('the public key says disabled without keys and gives the key with them', as
   await withApi(fakePool().pool, async (call) => {
     const { status, data } = await call('/api/push/public-key');
     assert.equal(status, 200);
+    expectResponse(operations, 'GET /api/push/public-key', { status, data });
     assert.deepEqual(data, { enabled: false, publicKey: null });
   });
   await withApi(
@@ -57,7 +60,9 @@ test('the public key says disabled without keys and gives the key with them', as
 
 test('settings default to off at 21:00 and report whether push is set up', async () => {
   await withApi(fakePool(2).pool, async (call) => {
-    assert.deepEqual((await call('/api/push/settings')).data, {
+    const answer = await call('/api/push/settings');
+    expectResponse(operations, 'GET /api/push/settings', answer);
+    assert.deepEqual(answer.data, {
       pushEnabled: false,
       reminderOn: false,
       reminderTime: '21:00',
@@ -106,6 +111,7 @@ test('subscribing needs the keys on the server and a valid subscription', async 
     async (call) => {
       const ok = await call('/api/push/subscription', put(subscription));
       assert.equal(ok.status, 200);
+      expectResponse(operations, 'PUT /api/push/subscription', ok);
       assert.deepEqual(ok.data, { subscribed: true, subscriptionCount: 1 });
       assert.deepEqual(
         statements.find((s) => s.sql.includes('INSERT INTO push_subscriptions'))?.params,
@@ -147,6 +153,7 @@ test('unsubscribing removes the endpoint and repeating it is fine', async () => 
       body: { endpoint: subscription.endpoint },
     });
     assert.equal(status, 200);
+    expectResponse(operations, 'DELETE /api/push/subscription', { status, data });
     assert.deepEqual(data, { subscribed: false, subscriptionCount: 0 });
     assert.deepEqual(
       statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'))?.params,
@@ -167,6 +174,7 @@ test('only a push service address is stored, and all devices can be turned off a
       const other = { ...subscription, endpoint: 'https://example.com/push' };
       assert.equal((await call('/api/push/subscription', put(other))).status, 400);
       const all = await call('/api/push/subscriptions', { method: 'DELETE', body: {} });
+      expectResponse(operations, 'DELETE /api/push/subscriptions', all);
       assert.deepEqual(all.data, { removed: 0, subscriptionCount: 0 });
       assert.deepEqual(
         statements.find((s) => s.sql.startsWith('DELETE FROM push_subscriptions'))?.params,
@@ -192,5 +200,23 @@ test('the test push is refused without keys or devices', async () => {
       assert.equal(data['error'], 'No device has notifications turned on');
     },
     { vapid, sendPush: send },
+  );
+});
+
+test('the test push answers how many devices got it', async () => {
+  const query = async (sql: string) => ({
+    rows: sql.includes('FROM push_subscriptions')
+      ? [{ endpoint: subscription.endpoint, ...subscription.keys }]
+      : [],
+  });
+  const pool = { query, connect: async () => ({ query, release() {} }) } as unknown as Pool;
+  await withApi(
+    pool,
+    async (call) => {
+      const answer = await call('/api/push/test', { method: 'POST' });
+      assert.deepEqual(answer.data, { sent: 1, removed: 0, failed: 0 });
+      expectResponse(operations, 'POST /api/push/test', answer);
+    },
+    { vapid, sendPush: async () => undefined },
   );
 });

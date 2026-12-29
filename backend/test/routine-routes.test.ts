@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 // Fake pool that answers queries in order and records them. The real SQL runs in the DB tests.
 function scriptedPool(...results: { rows: unknown[] }[]) {
@@ -18,7 +20,18 @@ function scriptedPool(...results: { rows: unknown[] }[]) {
   return { pool, queries };
 }
 
-const wake = { id: 1, name: 'Wake at 6', cadence: 'daily', category: 'wake', sortOrder: 0 };
+const wake = {
+  id: 1,
+  name: 'Wake at 6',
+  cadence: 'daily',
+  category: 'wake',
+  sortOrder: 0,
+  projectLinkId: null,
+  weekdays: null,
+  timesPerWeek: null,
+  unit: null,
+  targetAmount: null,
+};
 
 test('creating a routine records first use, then appends it to its category', async () => {
   const { pool, queries } = scriptedPool({ rows: [wake] });
@@ -30,6 +43,7 @@ test('creating a routine records first use, then appends it to its category', as
         body: { name: ' Wake at 6 ', cadence: 'daily', category: 'wake' },
       });
       assert.equal(status, 201);
+      expectResponse(operations, 'POST /api/routines', { status, data });
       assert.deepEqual(data['routine'], wake);
     },
     { today: () => '2026-10-22' },
@@ -81,6 +95,7 @@ test('renaming trims the name and a missing routine is an English 404', async ()
       body: { name: ' Wake at 6:30 ' },
     });
     assert.equal(renamed.status, 200);
+    expectResponse(operations, 'PATCH /api/routines/:id', renamed);
     assert.equal((renamed.data['routine'] as { name: string }).name, 'Wake at 6:30');
     const missing = await call('/api/routines/99', { method: 'PATCH', body: { name: 'Exercise' } });
     assert.equal(missing.status, 404);
@@ -103,6 +118,7 @@ test('restoring puts an archived routine back, and a missing or active one is an
   await withApi(pool, async (call) => {
     const restored = await call('/api/routines/1/restore', { method: 'POST' });
     assert.equal(restored.status, 200);
+    expectResponse(operations, 'POST /api/routines/:id/restore', restored);
     assert.deepEqual(restored.data['routine'], wake);
     const again = await call('/api/routines/1/restore', { method: 'POST' });
     assert.equal(again.status, 404);
@@ -146,6 +162,7 @@ test('the list can be filtered by cadence', async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/routines?cadence=daily');
     assert.equal(status, 200);
+    expectResponse(operations, 'GET /api/routines', { status, data });
     assert.deepEqual(data['routines'], [wake]);
   });
   assert.deepEqual(must(queries[0]).params, ['daily']);

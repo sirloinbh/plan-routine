@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 const saved = {
   date: '2026-10-22',
@@ -17,9 +19,9 @@ const saved = {
 };
 
 const dayRoutines = [
-  { id: 1, name: 'Wake at 6', category: 'wake', checked: true },
-  { id: 2, name: 'Read', category: 'evening', checked: true },
-  { id: 3, name: 'Stretch', category: 'evening', checked: false },
+  { id: 1, name: 'Wake at 6', category: 'wake', checked: true, skipped: false, skipReason: null },
+  { id: 2, name: 'Read', category: 'evening', checked: true, skipped: false, skipReason: null },
+  { id: 3, name: 'Stretch', category: 'evening', checked: false, skipped: false, skipReason: null },
 ];
 
 // Fake pool that answers by matching the SQL and records every query. The real SQL runs in the DB
@@ -47,6 +49,7 @@ test('the diary defaults to today with its entry, progress and neighbouring date
     async (call) => {
       const { status, data } = await call('/api/diary');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/diary', { status, data });
       assert.deepEqual(data, {
         date: '2026-10-22',
         today: '2026-10-22',
@@ -87,6 +90,7 @@ test('saving trims the text, treats blank notes as none and upserts by date', as
         put({ body: ' Had a good day ', goodNote: ' Woke up early ', regretNote: '   ' }),
       );
       assert.equal(status, 200);
+      expectResponse(operations, 'PUT /api/diary/:date', { status, data });
       assert.deepEqual(data['entry'], saved);
     },
     { today },

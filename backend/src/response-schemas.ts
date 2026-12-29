@@ -29,6 +29,10 @@ const routineFields = {
   targetAmount: z.number().nullable(),
 };
 
+const routine = z.object(routineFields);
+export const routineAnswer = z.object({ routine });
+export const routinesAnswer = z.object({ routines: z.array(routine) });
+
 export const checklistAnswer = z.object({
   date,
   today: date,
@@ -75,6 +79,26 @@ const diaryEntry = z.object({
   mood: z.number().int().nullable(),
   energy: z.number().int().nullable(),
 });
+
+export const diaryDayAnswer = z.object({
+  date,
+  today: date,
+  previousDate: date.nullable(),
+  nextDate: date.nullable(),
+  progress: z.object(tally),
+  routines: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      category: text,
+      checked: z.boolean(),
+      skipped: z.boolean(),
+      skipReason: text,
+    }),
+  ),
+  entry: diaryEntry.nullable(),
+});
+export const diaryEntryAnswer = z.object({ entry: diaryEntry });
 
 const month = z.string().regex(/^\d{4}-\d{2}$/);
 export const recordMonthAnswer = z.object({
@@ -202,3 +226,114 @@ export const plansAnswer = z.object({
   plans: z.array(plan),
 });
 export const planAnswer = z.object({ plan });
+
+const mandalart = z.object({
+  id,
+  title: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const mandalartsAnswer = z.object({
+  mandalarts: z.array(z.object({ ...mandalart.shape, filledCount: count })),
+});
+/** `cells[block][position]`, 9 by 9. */
+export const mandalartAnswer = z.object({
+  mandalart: z.object({
+    ...mandalart.shape,
+    cells: z.array(z.array(z.string()).length(9)).length(9),
+  }),
+});
+
+const projectLink = z.object({ id, name: z.string(), url: z.string() });
+export const projectLinkAnswer = z.object({ project: projectLink });
+export const projectLinksAnswer = z.object({ projects: z.array(projectLink) });
+
+export const searchAnswer = z.object({
+  results: z.array(
+    z.object({
+      title: z.string(),
+      href: z.string(),
+      kind: z.literal('content'),
+      snippet: z.string(),
+    }),
+  ),
+});
+
+const score = z.number().min(1).max(5).nullable();
+export const moodStatsAnswer = z.object({
+  today: date,
+  weeks: z.array(
+    z.object({
+      ...periodTally.shape,
+      mood: score,
+      energy: score,
+      moodDays: count,
+      energyDays: count,
+    }),
+  ),
+});
+
+export const pushKeyAnswer = z.object({ enabled: z.boolean(), publicKey: text });
+export const reminderAnswer = z.object({
+  pushEnabled: z.boolean(),
+  reminderOn: z.boolean(),
+  reminderTime: z.string().regex(/^\d{2}:\d{2}$/),
+  subscriptionCount: count,
+});
+export const subscriptionAnswer = z.object({ subscribed: z.boolean(), subscriptionCount: count });
+export const unsubscribedAnswer = z.object({ removed: count, subscriptionCount: count });
+export const pushTestAnswer = z.object({ sent: count, removed: count, failed: count });
+
+/** The rows are the tables' own columns, which each migration may change, so only the frame is described. */
+export const exportAnswer = z.object({
+  version: z.number().int(),
+  exportedOn: date,
+  tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
+});
+export const importAnswer = z.object({
+  restored: z.record(z.string(), count),
+  kept: z.array(z.string()),
+});
+
+/** What the shared sign-in client answers (`User` in @sirloinbh/auth-client). */
+export const meAnswer = z.object({
+  user: z.object({
+    id: z.string(),
+    email: text,
+    name: text,
+    image: text,
+    role: z.enum(['owner', 'user']),
+    plan: z.string(),
+    timeZone: z.string(),
+    locale: z.string(),
+    consentVersion: text,
+  }),
+});
+
+export const healthAnswer = z.object({
+  ok: z.literal(true),
+  service: z.literal('plan-routine'),
+  today: date,
+  commit: text,
+});
+export const periodsAnswer = z.object({
+  date,
+  anchorDate: date,
+  periods: z.object({ daily: period, weekly: period, four_week: period, twelve_week: period }),
+});
+export const settingsAnswer = z.object({
+  settings: z.object({
+    timeZone: z.string(),
+    weightUnit: z.enum(['kg', 'lb']),
+    currency: z.string(),
+  }),
+  saved: z.boolean(),
+});
+const activity = z.iso.datetime().nullable();
+export const mySummaryAnswer = z.object({
+  app: z.literal('plan-routine'),
+  generatedAt: z.iso.datetime(),
+  total: count,
+  lastActivityAt: activity,
+  tables: z.array(z.object({ table: z.string(), count, lastActivityAt: activity })),
+});

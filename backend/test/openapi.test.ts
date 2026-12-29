@@ -91,3 +91,11 @@ test('guarded routes document the sign-in, 401 and 429; the public route does no
 test('a type JSON Schema cannot express fails instead of being skipped', () => {
   assert.throws(() => schemaOf(z.date()), /Date cannot be represented/);
 });
+
+test('every operation describes its success answer (#562)', () => {
+  // The Level routes come from the managed standard/level.ts, so their answers are described there or not at all.
+  const missing = Object.entries(operations)
+    .filter(([route, op]) => !route.includes(' /api/level') && !op.response && !op.produces)
+    .map(([route]) => route);
+  assert.deepEqual(missing, []);
+});
