@@ -1,11 +1,12 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/web-push/frontend/src/lib/
 // Browser side of the shared Web Push (#1315): ask permission, subscribe through the service worker, and tell the server.
-// It uses only browser APIs and `fetch`; the server routes are in backend/src/standard/web-push.ts. Docs: docs/web-push.md.
+// It uses only browser APIs and lib/api; the server routes are in backend/src/standard/web-push.ts. Docs: docs/web-push.md.
 //
 //   const config = await pushConfig();                    // { enabled, publicKey }
 //   if (pushSupported() && config.enabled) await enablePush(config.publicKey);
 //   await disablePush();
 //   await disablePushEverywhere();
+import { RequestError, requestJson } from './api';
 
 export type PushConfig = { enabled: boolean; publicKey: string | null };
 
@@ -29,42 +30,55 @@ export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
-  const response = await fetch(path, {
-    method,
-    credentials: 'same-origin',
-    ...(body === undefined
-      ? {}
-      : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-  });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return response;
+// requestJson rejects with the server's message and reports a 401 to the sign-in gate.
+function send<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  return requestJson<T>(path, { method, body });
 }
 
-export async function pushConfig(): Promise<PushConfig> {
-  const response = await send('GET', '/api/push/config');
-  return (await response.json()) as PushConfig;
+export function pushConfig(): Promise<PushConfig> {
+  return send<PushConfig>('GET', '/api/push/config');
 }
 
-/** True when this device is subscribed right now. */
+/**
+ * True when this device is subscribed, in the browser and on the server. The server can lose its row while the browser
+ * keeps the subscription (the push service answered 410 once, or a database restore), so a subscription found here is
+ * sent again (#1833). False when the server refuses it (400, too many devices). Call it only while push is enabled.
+ */
 export async function pushSubscribed(): Promise<boolean> {
   if (!pushSupported()) return false;
   const registration = await navigator.serviceWorker.ready;
-  return (await registration.pushManager.getSubscription()) !== null;
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return false;
+  try {
+    await send('PUT', '/api/push/subscription', subscription.toJSON());
+    return true;
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 400) return false;
+    throw error;
+  }
 }
 
-/** Asks for permission, subscribes this device and stores the subscription. Returns false when permission is refused. */
+/**
+ * Asks for permission, subscribes this device and stores the subscription. Returns false when permission is refused. When
+ * the server does not store it, a subscription made here is undone, so the device does not look subscribed.
+ */
 export async function enablePush(publicKey: string): Promise<boolean> {
   if (!pushSupported()) return false;
   if ((await Notification.requestPermission()) !== 'granted') return false;
   const registration = await navigator.serviceWorker.ready;
+  const existing = await registration.pushManager.getSubscription();
   const subscription =
-    (await registration.pushManager.getSubscription()) ??
+    existing ??
     (await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey),
     }));
-  await send('PUT', '/api/push/subscription', subscription.toJSON());
+  try {
+    await send('PUT', '/api/push/subscription', subscription.toJSON());
+  } catch (error) {
+    if (!existing) await subscription.unsubscribe().catch(() => undefined);
+    throw error;
+  }
   return true;
 }
 
@@ -90,7 +104,10 @@ export async function disablePushEverywhere(options: { keepThisDevice?: boolean 
   if (!options.keepThisDevice) await subscription?.unsubscribe();
 }
 
-/** Sends a test notification to every subscribed device. */
-export async function sendTestPush(): Promise<void> {
-  await send('POST', '/api/push/test');
+/** How many devices a test reached: `removed` ones were gone and are deleted, `failed` ones may work later. */
+export type PushTestResult = { sent: number; removed: number; failed: number };
+
+/** Sends a test notification to every subscribed device. It succeeds with `sent: 0` when none was reached, so check it. */
+export function sendTestPush(): Promise<PushTestResult> {
+  return send<PushTestResult>('POST', '/api/push/test');
 }
