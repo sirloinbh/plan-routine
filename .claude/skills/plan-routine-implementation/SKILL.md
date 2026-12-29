@@ -37,7 +37,7 @@ This skill applies to changes in `sirloinbh/plan-routine`. Do not apply this acc
 
 - Before you create or update the PR, run the related tests and the required checks on the final change. Leave the test code you added or changed, the behavior you verified, the actual commands you ran, and pass/fail/skip in the docs and the PR. For the required commands and the conditions of the DB integration tests, follow the project `AGENTS.md`. Do not add unneeded app tests to a plain document or skill edit.
 - Fix failures, and record in the docs and the PR which checks could not run, which DB tests were skipped, and which browser checks are incomplete. If a required verification is blocked, create the PR as a draft.
-- Push only the work branch. The PR target is `main` of `sirloinbh/plan-routine`. The subtree sync script pushes main and the sub-repositories, so do not use it in this step.
+- Push only the work branch. The PR target is `main` of `sirloinbh/plan-routine`.
 - If a PR for the same head branch exists, update it and do not create a duplicate.
 - Pass the PR body as a UTF-8 file. Include the problem and the behavior after the change, the main changes, the actual check commands and results, the available evidence for a screen change, and `Closes #<number>`. If there are no images, write why and the limits of the verification.
 - Check the GitHub Actions results and fix the related failures. Say that a check is still running if it is. If you changed code after creating the PR, run the affected checks again and update the docs and PR results.
