@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { operations } from '../src/openapi.js';
 import {
   buildStats,
   type StatsCheck,
@@ -11,6 +12,7 @@ import { routineAnchorDate } from '../src/routines.js';
 import { url, withClient } from './db-helpers.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 // Issue #403: GET /api/stats reads only a window of checks in full. This compares its output with
 // buildStats over every stored row (what the endpoint did before) on a fixed, year-long data set.
@@ -108,6 +110,10 @@ test(
             const { status, data } = await call('/api/stats');
             assert.equal(status, 200);
             assert.deepEqual(data, JSON.parse(JSON.stringify(expected)));
+            // The Today page's own endpoint gives the same streak.
+            const today = await call('/api/stats/day-streak');
+            expectResponse(operations, 'GET /api/stats/day-streak', today);
+            assert.deepEqual(today.data, { dayStreak: expected.dayStreak });
             const items = (data as typeof expected).items;
             // The data set really exercises streaks that start before the window.
             const bestOf = (id: number) => items.find((item) => item.id === id)!.streak.best;

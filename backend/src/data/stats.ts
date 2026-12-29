@@ -6,16 +6,38 @@ import {
 } from '../routine-stats.js';
 import type { Db } from './routines.js';
 
+const statsColumns = `id, name, cadence, category, sort_order AS "sortOrder",
+         (created_at AT TIME ZONE 'Asia/Seoul')::date AS "createdOn",
+         (archived_at AT TIME ZONE 'Asia/Seoul')::date AS "archivedOn",
+         weekdays, times_per_week AS "timesPerWeek", unit, target_amount AS "targetAmount"`;
+
+/** What the day streak needs: the daily routines, archived ones included, with the dates of their checks and skips. */
+export async function loadDayStreakRows(db: Db) {
+  const routines = await db.query<StatsRoutine>(
+    `SELECT ${statsColumns} FROM routines WHERE cadence = 'daily' ORDER BY id`,
+  );
+  const datesOf = async (table: 'routine_checks' | 'routine_skips') => {
+    const { rows } = await db.query<StatsCheck>(
+      `SELECT e.routine_id AS "routineId", e.period_start AS "periodStart"
+         FROM ${table} e JOIN routines r ON r.id = e.routine_id
+         WHERE r.cadence = 'daily'`,
+    );
+    return rows;
+  };
+  return {
+    routines: routines.rows,
+    checks: await datesOf('routine_checks'),
+    skips: await datesOf('routine_skips'),
+  };
+}
+
 // Reads for the stats page. Checks and skips are read in full only from the stats window on; older rows come
 // back compact and only feed the streaks, because a best streak can reach back to a routine's first record
 // (#244, #403).
 // Archived routines are included: their past periods still count (issue #11).
 export async function loadStatsRows(db: Db, today: string, anchorDate: string) {
   const routines = await db.query<StatsRoutine>(
-    `SELECT id, name, cadence, category, sort_order AS "sortOrder",
-         (created_at AT TIME ZONE 'Asia/Seoul')::date AS "createdOn",
-         (archived_at AT TIME ZONE 'Asia/Seoul')::date AS "archivedOn",
-         weekdays, times_per_week AS "timesPerWeek", unit, target_amount AS "targetAmount"
+    `SELECT ${statsColumns}
        FROM routines
        ORDER BY cadence, category, sort_order, routines.id`,
   );

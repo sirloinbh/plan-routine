@@ -20,7 +20,7 @@ function amountApi() {
       const method = init?.method ?? 'GET';
       const { pathname } = new URL(url, 'http://localhost');
       // #410 The Today streak reads the stats.
-      if (method === 'GET' && pathname === '/api/stats')
+      if (method === 'GET' && pathname === '/api/stats/day-streak')
         return reply(200, { dayStreak: { current: 0, best: 0 } });
       if (method === 'GET' && pathname === '/api/checklist')
         return reply(200, {
