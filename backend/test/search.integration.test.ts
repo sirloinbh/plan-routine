@@ -91,10 +91,10 @@ test(
             'weekly routine': '/weekly',
             'four_week routine': '/four-week',
             'twelve_week routine': '/twelve-week',
-            'week plan': '/plans?horizon=week',
+            'week plan': '/plans?horizon=week&periodStart=2026-10-18',
             'twelve_week plan': '/twelve-week',
-            'year plan': '/plans?horizon=year',
-            'decade plan': '/plans?horizon=decade',
+            'year plan': '/plans?horizon=year&periodStart=2026-10-18',
+            'decade plan': '/plans?horizon=decade&periodStart=2026-01-01',
             diary: '/records?date=1999-05-06',
           });
         });

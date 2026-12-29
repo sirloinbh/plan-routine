@@ -11,7 +11,7 @@ import {
   Milestone,
   Target,
 } from 'lucide-react';
-import { type ReactNode, Suspense, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 
 import { AppShell, type NavItem } from './components/layout/app-shell';
@@ -26,6 +26,7 @@ import { CalendarIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { PhoneNav } from './main-nav';
 import { type NavGroup, navOrder } from './nav-order';
+import { LastPage, pageHeadingId, usePageArrival } from './page-arrival';
 import { PageErrorBoundary } from './page-error-boundary';
 import {
   DailyRoutines,
@@ -127,10 +128,14 @@ function Page({
   health: Health;
   children: ReactNode;
 }) {
+  usePageArrival(title);
   return (
-    <section aria-labelledby="page-title" className="flex flex-col gap-6">
+    <section aria-labelledby={pageHeadingId} className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <h1 id="page-title">{title}</h1>
+        {/* The top bar is sticky, so the heading keeps a margin when the focus scrolls to it. */}
+        <h1 id={pageHeadingId} tabIndex={-1} className="scroll-mt-20 outline-none">
+          {title}
+        </h1>
         {description ? <p className="text-body text-muted-foreground">{description}</p> : null}
         {health.state === 'error' ? (
           <p role="alert" className="text-body-sm text-destructive">
@@ -147,6 +152,12 @@ function Page({
   );
 }
 
+// LevelPage renders its own page header.
+function Level() {
+  usePageArrival('Level');
+  return <LevelPage goal={levelGoal} />;
+}
+
 export function App() {
   const health = useHealth();
   // Fetch the other pages' chunks once the first screen has settled.
@@ -156,6 +167,7 @@ export function App() {
   }, []);
   // One client for the life of the app, so screens share loads and cached answers.
   const [queryClient] = useState(() => createQueryClient());
+  const lastPage = useRef<string | null>(null);
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -170,138 +182,139 @@ export function App() {
                 searchContent={searchContent}
               >
                 <PageErrorBoundary>
-                  <Suspense
-                    fallback={
-                      <div role="status" aria-label="Loading the page">
-                        <Skeleton className="h-40 w-full" />
-                      </div>
-                    }
-                  >
-                    <Routes>
-                      {/* Today is the first screen: opening the app lands on the checklist. */}
-                      <Route path={pages.home} element={<Navigate to={pages.today} replace />} />
-                      <Route
-                        path={pages.today}
-                        element={
-                          <Page title="Today" health={health}>
-                            <DailyChecklist />
-                            <WeeklyDue />
-                            <FourWeekDue />
-                            <TwelveWeekDue />
-                            <Button asChild variant="outline" className="self-start">
-                              <Link to={pages.diary}>Write today's diary</Link>
-                            </Button>
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.diary}
-                        element={
-                          <Page title="Diary" health={health}>
-                            <Diary />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.routines}
-                        element={
-                          <Page title="Daily routines" health={health}>
-                            <DailyRoutines />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.weekly}
-                        element={
-                          <Page title="Weekly routines" health={health}>
-                            <WeeklyRoutines />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.fourWeek}
-                        element={
-                          <Page title="4-week routines" health={health}>
-                            <FourWeekRoutines />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.twelveWeek}
-                        element={
-                          <Page title="12-week routines" health={health}>
-                            <TwelveWeek />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.mandalarts}
-                        element={
-                          <Page title="Mandalart" health={health}>
-                            <Mandalarts />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={`${pages.mandalarts}/:id`}
-                        element={
-                          <Page title="Mandalart" health={health}>
-                            <MandalartView />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.plans}
-                        element={
-                          <Page title="Plans" health={health}>
-                            <Plans />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.records}
-                        element={
-                          <Page title="Records" health={health}>
-                            <Records />
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.stats}
-                        element={
-                          <Page title="Completion rates" health={health}>
-                            <div className="flex flex-col gap-6">
-                              <Stats />
-                              <MoodStats />
-                            </div>
-                          </Page>
-                        }
-                      />
-                      <Route
-                        path={pages.review}
-                        element={
-                          <Page title="Weekly review" health={health}>
-                            <WeeklyReview />
-                          </Page>
-                        }
-                      />
-                      {/* LevelPage renders its own page header. */}
-                      <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
-                      <Route
-                        path={pages.settings}
-                        element={
-                          <Page title="Settings" health={health}>
-                            <div className="flex flex-col gap-6">
-                              <ProjectLinks />
-                              <ReminderSection />
-                              <ExportSection />
-                            </div>
-                          </Page>
-                        }
-                      />
-                      <Route path="*" element={<Navigate to={pages.today} replace />} />
-                    </Routes>
-                  </Suspense>
+                  <LastPage value={lastPage}>
+                    <Suspense
+                      fallback={
+                        <div role="status" aria-label="Loading the page">
+                          <Skeleton className="h-40 w-full" />
+                        </div>
+                      }
+                    >
+                      <Routes>
+                        {/* Today is the first screen: opening the app lands on the checklist. */}
+                        <Route path={pages.home} element={<Navigate to={pages.today} replace />} />
+                        <Route
+                          path={pages.today}
+                          element={
+                            <Page title="Today" health={health}>
+                              <DailyChecklist />
+                              <WeeklyDue />
+                              <FourWeekDue />
+                              <TwelveWeekDue />
+                              <Button asChild variant="outline" className="self-start">
+                                <Link to={pages.diary}>Write today's diary</Link>
+                              </Button>
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.diary}
+                          element={
+                            <Page title="Diary" health={health}>
+                              <Diary />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.routines}
+                          element={
+                            <Page title="Daily routines" health={health}>
+                              <DailyRoutines />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.weekly}
+                          element={
+                            <Page title="Weekly routines" health={health}>
+                              <WeeklyRoutines />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.fourWeek}
+                          element={
+                            <Page title="4-week routines" health={health}>
+                              <FourWeekRoutines />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.twelveWeek}
+                          element={
+                            <Page title="12-week routines" health={health}>
+                              <TwelveWeek />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.mandalarts}
+                          element={
+                            <Page title="Mandalart" health={health}>
+                              <Mandalarts />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={`${pages.mandalarts}/:id`}
+                          element={
+                            <Page title="Mandalart" health={health}>
+                              <MandalartView />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.plans}
+                          element={
+                            <Page title="Plans" health={health}>
+                              <Plans />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.records}
+                          element={
+                            <Page title="Records" health={health}>
+                              <Records />
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.stats}
+                          element={
+                            <Page title="Completion rates" health={health}>
+                              <div className="flex flex-col gap-6">
+                                <Stats />
+                                <MoodStats />
+                              </div>
+                            </Page>
+                          }
+                        />
+                        <Route
+                          path={pages.review}
+                          element={
+                            <Page title="Weekly review" health={health}>
+                              <WeeklyReview />
+                            </Page>
+                          }
+                        />
+                        <Route path={pages.level} element={<Level />} />
+                        <Route
+                          path={pages.settings}
+                          element={
+                            <Page title="Settings" health={health}>
+                              <div className="flex flex-col gap-6">
+                                <ProjectLinks />
+                                <ReminderSection />
+                                <ExportSection />
+                              </div>
+                            </Page>
+                          }
+                        />
+                        <Route path="*" element={<Navigate to={pages.today} replace />} />
+                      </Routes>
+                    </Suspense>
+                  </LastPage>
                 </PageErrorBoundary>
               </AppShell>
             </FirstRunGuide>

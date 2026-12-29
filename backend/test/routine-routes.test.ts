@@ -305,3 +305,18 @@ test('a unit and a target are stored with the routine; a target needs a unit (#2
   assert.equal(queries.length, 1);
   assert.deepEqual(must(queries[0]).params.slice(7), ['pages', 20]);
 });
+
+test('archived=true lists the archived routines; another value is a 400 (#543)', async () => {
+  const { pool, queries } = scriptedPool({ rows: [wake] });
+  await withApi(pool, async (call) => {
+    const list = await call('/api/routines?cadence=daily&archived=true');
+    assert.equal(list.status, 200);
+    assert.deepEqual(list.data['routines'], [wake]);
+    const bad = await call('/api/routines?archived=yes');
+    assert.equal(bad.status, 400);
+    assert.equal(bad.data['error'], 'archived must be true or false');
+  });
+  assert.equal(queries.length, 1);
+  assert.match(must(queries[0]).sql, /archived_at IS NOT NULL/);
+  assert.deepEqual(must(queries[0]).params, ['daily']);
+});
