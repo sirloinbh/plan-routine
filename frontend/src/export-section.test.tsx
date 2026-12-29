@@ -112,3 +112,29 @@ test('a refused restore shows the server message', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
   await waitFor(() => expect(getLive('alert')).toHaveTextContent('Unknown table "x"'));
 });
+
+test.each([
+  [413, /larger than 50 MB/],
+  [502, /Could not restore the file/],
+])(
+  'a restore the web server refuses with %i and no JSON says what happened',
+  async (code, message) => {
+    setup(() =>
+      Promise.resolve({
+        ok: false,
+        status: code,
+        headers: new Headers(),
+        json: () => Promise.reject(new SyntaxError('html')),
+      }),
+    );
+    render(<ExportSection />);
+    fireEvent.change(screen.getByLabelText('JSON file to restore'), {
+      target: { files: [jsonFile('{}')] },
+    });
+    fireEvent.change(screen.getByLabelText('Type RESTORE to confirm'), {
+      target: { value: 'RESTORE' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(getLive('alert')).toHaveTextContent(message));
+  },
+);
