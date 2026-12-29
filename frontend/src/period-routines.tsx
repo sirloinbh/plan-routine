@@ -58,6 +58,7 @@ export function PeriodRoutines({
             />
           ) : (
             <Checklist
+              date={data.date}
               title={periodName}
               items={data.items}
               onToggle={(item) => void checklist.toggle(data.date, item)}
