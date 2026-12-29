@@ -79,13 +79,14 @@ const weekdayIndex = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 
 // #411 The month as a heatmap: the more of the day's routines were done, the darker the day. The kit heatmap's bands
 // give the level (0 to 4) of a completion rate; the day keeps its own button, so its name can still say "2/4 done".
-// Bands: 1%, 34%, 67% and 100%. Text stays readable on every shade, and the "checked/total" text is always shown.
+// Bands: 1%, 34%, 67% and 100%. Each shade sets the text colour that reads at 4.5:1 or more on it, in light and dark,
+// and the "checked/total" text inherits it (#547). At 60% neither text colour did.
 const rateBands = [1, 34, 67, 100];
 const shades = [
   'bg-accent',
   'bg-primary/20',
   'bg-primary/40',
-  'bg-primary/60',
+  'bg-primary/70 text-primary-foreground',
   'bg-primary text-primary-foreground',
 ] as const;
 const legend = ['0%', '1–33%', '34–66%', '67–99%', '100%'];
@@ -127,15 +128,17 @@ function Calendar({
               aria-pressed={day.date === selected}
               aria-current={day.date === data.today ? 'date' : undefined}
               className={cn(
-                'flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 py-1 text-body-sm transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                day.total > 0 && shades[levelOf(day)],
-                day.date === selected && 'border-foreground',
+                'flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 py-1 text-body-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                // A shaded day keeps its shade on hover, so its text stays readable.
+                day.total > 0 ? shades[levelOf(day)] : 'hover:bg-accent',
+                day.date === selected ? 'border-foreground' : 'hover:border-muted-foreground',
                 day.date === data.today && 'font-semibold',
               )}
               onClick={(event) => onSelect(day.date, event)}
             >
               <span>{Number(day.date.slice(8))}</span>
-              <span className="text-caption text-muted-foreground">
+              {/* text-caption has a muted colour of its own; the count takes the colour of its shade. */}
+              <span className="text-caption text-inherit">
                 {/* A no-break space keeps the row's height, so the dates stay level. */}
                 {day.total > 0 ? `${day.checked}/${day.total}` : '\u00a0'}
               </span>
