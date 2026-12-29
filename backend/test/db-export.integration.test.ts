@@ -31,7 +31,8 @@ test(
           const tables = data['tables'] as Record<string, Record<string, unknown>[]>;
           const names = await client.query<{ name: string }>(
             `SELECT table_name AS name FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'`,
+             WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+               AND table_name NOT IN ('schema_migrations', 'idempotency_keys')`,
           );
           assert.deepEqual(Object.keys(tables).sort(), names.rows.map((row) => row.name).sort());
           // Tables other work added must be there too.
@@ -108,7 +109,8 @@ test(
   { skip: !url, timeout: 60_000 },
   () =>
     withClient(async (client, pool) => {
-      await client.query(`TRUNCATE routines, diary_entries RESTART IDENTITY CASCADE`);
+      // Audit rows other tests leave belong to their own users; a restore makes every row the caller’s (#525).
+      await client.query(`TRUNCATE routines, diary_entries, audit_log RESTART IDENTITY CASCADE`);
       const { rows } = await client.query<{ id: number }>(
         `INSERT INTO routines (name, cadence, category) VALUES ('Round trip', 'daily', 'care') RETURNING id`,
       );

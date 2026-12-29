@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { cellLabel, mirrorGrid } from './mandalart-cells';
@@ -8,7 +8,7 @@ import { MandalartGrid } from './mandalart-grid';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { findLive } from './test/live';
 import { must } from './test/must.js';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 
 const reply = (status: number, body: unknown) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(structuredClone(body)) });
@@ -26,12 +26,11 @@ const filled = () => {
 
 function screens(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/mandalarts" element={<Mandalarts />} />
-        <Route path="/mandalarts/:id" element={<MandalartView />} />
-      </Routes>
-    </MemoryRouter>,
+    <Routes>
+      <Route path="/mandalarts" element={<Mandalarts />} />
+      <Route path="/mandalarts/:id" element={<MandalartView />} />
+    </Routes>,
+    path,
   );
 }
 
