@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { createBrowserRouter, Link, RouterProvider, useNavigate } from 'react-router';
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, expect, test } from 'vitest';
 
+import { GuardedNavigation } from './guarded-navigation';
 import { LeaveDialog } from './leave-dialog';
 import { useLeaveGuard } from './leave-guard';
 
 // A page with unsaved input that asks before it is left. It runs on the real browser history
-// (jsdom), because back and forward are part of what is held back.
+// (BrowserRouter on jsdom), because the guard steps through that history.
 function Page() {
   const [dirty, setDirty] = useState(false);
   const guard = useLeaveGuard(dirty);
@@ -42,13 +43,15 @@ function Previous() {
 async function app() {
   window.history.replaceState(null, '', '/prev');
   render(
-    <RouterProvider
-      router={createBrowserRouter([
-        { path: '/prev', element: <Previous /> },
-        { path: '/cur', element: <Page /> },
-        { path: '/elsewhere', element: <p>Elsewhere page</p> },
-      ])}
-    />,
+    <BrowserRouter>
+      <GuardedNavigation>
+        <Routes>
+          <Route path="/prev" element={<Previous />} />
+          <Route path="/cur" element={<Page />} />
+          <Route path="/elsewhere" element={<p>Elsewhere page</p>} />
+        </Routes>
+      </GuardedNavigation>
+    </BrowserRouter>,
   );
   fireEvent.click(screen.getByRole('link', { name: 'Open the page' }));
   await screen.findByRole('button', { name: 'Type' });
@@ -103,6 +106,8 @@ test('after the input is saved, back goes straight to the previous page with no 
   await app();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  // Taking the guard entry away is a history step of its own.
+  await new Promise((resolve) => setTimeout(resolve, 50));
   back();
   await settled('/prev');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -140,4 +145,14 @@ test('navigation from code asks first, and the chosen page stays open after Leav
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(path()).toBe('/elsewhere');
   expect(screen.getByText('Elsewhere page')).toBeInTheDocument();
+});
+
+test('a page opened past the guard stays open: the cleanup steps back only from its own entry (#535)', async () => {
+  await app();
+  fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+  // What the router does for a navigation nothing held back.
+  window.history.pushState({ idx: 9 }, '', '/elsewhere');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(path()).toBe('/elsewhere');
 });
