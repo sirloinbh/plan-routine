@@ -305,6 +305,15 @@ export const operations: Record<string, Operation> = {
     status: [200],
     response: ['Stats', schemas.statsAnswer],
   },
+  'GET /api/stats/day-streak': {
+    summary:
+      'Get only the streak of days on which every daily routine was done, the same numbers as `dayStreak` in GET /api/stats',
+    status: [200],
+    response: [
+      'DayStreak',
+      z.object({ dayStreak: z.object({ current: z.number().int(), best: z.number().int() }) }),
+    ],
+  },
 
   'GET /api/mood-stats': {
     summary:
@@ -328,7 +337,8 @@ export const operations: Record<string, Operation> = {
   },
 
   'GET /api/routines': {
-    summary: 'List active routines, optionally of one cadence',
+    summary:
+      'List active routines, or with archived=true the archived ones (last archived first), optionally of one cadence',
     query: routineListQuery,
     status: [200, 400],
   },

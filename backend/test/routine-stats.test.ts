@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 import { operations } from '../src/openapi.js';
 import { weekdayOf } from '../src/periods.js';
 import {
+  buildDayStreak,
   buildStats,
   checkLookup,
   periodStatus,
@@ -320,8 +321,15 @@ test('the day streak counts days on which every daily routine was done (#410)', 
     // Not daily: it never takes part.
     routine({ id: 3, cadence: 'weekly', category: null, createdOn: '2026-10-10' }),
   ];
-  const dayStreak = (checks: ReturnType<typeof check>[], skips: ReturnType<typeof check>[] = []) =>
-    buildStats({ today, anchorDate, routines, checks, skips }).dayStreak;
+  const dayStreak = (
+    checks: ReturnType<typeof check>[],
+    skips: ReturnType<typeof check>[] = [],
+  ) => {
+    const { dayStreak } = buildStats({ today, anchorDate, routines, checks, skips });
+    // The Today page's own calculation always agrees with the stats page (#403).
+    assert.deepEqual(buildDayStreak({ today, routines, checks, skips }), dayStreak);
+    return dayStreak;
+  };
   const both = (dates: string[]) => dates.flatMap((d) => [check(1, d), check(2, d)]);
   // Both done 10-10..10-12, only one on 10-13 (a miss), both 10-14..10-21; today (10-22) open.
   const full = ['10', '11', '12', '14', '15', '16', '17', '18', '19', '20', '21'].map(

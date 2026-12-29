@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   archiveRoutine,
   insertRoutine,
+  listArchivedRoutines,
   listRoutines,
   moveRoutine,
   type NewRoutine,
@@ -72,6 +73,11 @@ test(
         await archiveRoutine(pool, first.id);
         const left = await listRoutines(pool, 'daily');
         assert.ok(!left.some((row: { id: number }) => row.id === first.id));
+        // #543: only the archived one is in the archived list of its cadence, last archived first.
+        assert.deepEqual(only(await listArchivedRoutines(pool, 'daily')), [first.id]);
+        assert.deepEqual(only(await listArchivedRoutines(pool, 'weekly')), []);
+        await archiveRoutine(pool, third.id);
+        assert.deepEqual(only(await listArchivedRoutines(pool)), [third.id, first.id]);
         await assert.rejects(renameRoutine(pool, first.id, 'Gone'), { status: 404 });
 
         // Restore (#413): back at the end of its group, once; a routine that is not archived is a 404.
@@ -81,6 +87,7 @@ test(
         assert.ok(restored.sortOrder > last.sortOrder);
         const back = await listRoutines(pool, 'daily');
         assert.ok(back.some((row: { id: number }) => row.id === first.id));
+        assert.deepEqual(only(await listArchivedRoutines(pool, 'daily')), [third.id]);
         await assert.rejects(restoreRoutine(pool, first.id), { status: 404 });
       } finally {
         if (ids.length) await pool.query('DELETE FROM routines WHERE id = ANY($1)', [ids]);

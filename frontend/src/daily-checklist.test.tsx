@@ -45,7 +45,7 @@ function checklistApi(seed: Seed[] = [], options: { failWrites?: string } = {}) 
       const { pathname } = new URL(url, 'http://localhost');
       const check = /^\/api\/routines\/(\d+)\/checks\/(\d{4}-\d{2}-\d{2})$/.exec(pathname);
       // #410 The Today streak reads the stats.
-      if (method === 'GET' && pathname === '/api/stats')
+      if (method === 'GET' && pathname === '/api/stats/day-streak')
         return reply(200, { dayStreak: stats.dayStreak });
       const known =
         method === 'GET'

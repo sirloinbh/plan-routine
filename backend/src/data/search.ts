@@ -14,7 +14,7 @@ const BRANCHES = `
     FROM diary_entries
   UNION ALL
   SELECT updated_at, 'p' || id, title,
-         CASE horizon WHEN 'twelve_week' THEN '/twelve-week' ELSE '/plans?horizon=' || horizon END,
+         CASE horizon WHEN 'twelve_week' THEN '/twelve-week' ELSE '/plans?horizon=' || horizon || '&periodStart=' || period_start END,
          'Plan · ' || replace(horizon, '_', '-') || ' · ' || period_start,
          concat_ws(' ', title, description, review_note)
     FROM plans

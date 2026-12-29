@@ -1,3 +1,4 @@
+import { ArchivedRoutines } from './archived-routines';
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Badge } from './components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -70,6 +71,7 @@ export function DailyRoutines() {
           </Card>
         ))}
       </div>
+      <ArchivedRoutines list={list} />
     </div>
   );
 }
