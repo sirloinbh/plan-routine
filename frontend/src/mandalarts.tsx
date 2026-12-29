@@ -22,12 +22,18 @@ import {
 import { MandalartEditor, NewMandalartDialog } from './mandalart-editor';
 import { MandalartGrid } from './mandalart-grid';
 
+// A failed background reload keeps the loaded data, so it only adds this notice: replacing the page would close the
+// editor or the New Mandalart dialog and lose what was typed (#532).
+const LoadError = ({ error }: { error: unknown }) => (
+  <Notice notice={{ kind: 'error', text: errorText(error) }} />
+);
+
 export function Mandalarts() {
   const [creating, setCreating] = useState(false);
   const query = useApiQuery<{ mandalarts: MandalartSummary[] }>(mandalartsKey, '/api/mandalarts', {
     staleTime: 0,
   });
-  if (query.isError)
+  if (query.isError && !query.data)
     return (
       <div className="flex flex-col gap-3">
         <Notice notice={{ kind: 'error', text: errorText(query.error) }} />
@@ -45,9 +51,11 @@ export function Mandalarts() {
     </Button>
   );
   const dialog = creating && <NewMandalartDialog onClose={() => setCreating(false)} />;
+  const loadError = query.isError && <LoadError error={query.error} />;
   if (mandalarts.length === 0)
     return (
       <>
+        {loadError}
         <EmptyState
           icon={<Grid2x2 />}
           title="No Mandalarts yet"
@@ -59,6 +67,7 @@ export function Mandalarts() {
     );
   return (
     <div className="flex flex-col gap-4">
+      {loadError}
       <div>{newButton}</div>
       {dialog}
       <ul aria-label="Mandalarts" className="grid gap-3 md:grid-cols-2">
@@ -124,7 +133,7 @@ export function MandalartView() {
         {back}
       </div>
     );
-  if (query.isError)
+  if (query.isError && !query.data)
     return (
       <div className="flex flex-col gap-3">
         <Notice notice={{ kind: 'error', text: errorText(query.error) }} />
@@ -136,10 +145,12 @@ export function MandalartView() {
     );
   if (!query.data) return <LoadingRegion label="Loading the Mandalart" shape="card" />;
   const { mandalart } = query.data;
+  const loadError = query.isError && <LoadError error={query.error} />;
   if (editing)
     return (
       <section aria-label={`Editing ${mandalart.title}`} className="flex flex-col gap-4">
         <h2 className="text-body font-semibold wrap-anywhere">Editing {mandalart.title}</h2>
+        {loadError}
         <MandalartEditor
           mandalart={mandalart}
           onDone={(message) => {
@@ -153,6 +164,7 @@ export function MandalartView() {
   return (
     <section aria-label={mandalart.title} className="flex flex-col gap-4">
       <Notice notice={notice} />
+      {loadError}
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2 className="text-body font-semibold wrap-anywhere">{mandalart.title}</h2>
         {back}
