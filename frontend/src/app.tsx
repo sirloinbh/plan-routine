@@ -20,7 +20,6 @@ import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { DailyChecklist } from './daily-checklist';
 import { FirstRunGuide } from './first-run-guide';
-import { FourWeekDue } from './four-week-due';
 import { GuardedNavigation } from './guarded-navigation';
 import { type Health, healthText } from './health';
 import { CalendarIcon, DayLogIcon, SettingsIcon } from './lib/icons';
@@ -47,6 +46,7 @@ import {
   WeeklyReview,
   WeeklyRoutines,
 } from './pages';
+import { FourWeekDue, TwelveWeekDue, WeeklyDue } from './period-due';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 
@@ -185,7 +185,9 @@ export function App() {
                         element={
                           <Page title="Today" health={health}>
                             <DailyChecklist />
+                            <WeeklyDue />
                             <FourWeekDue />
+                            <TwelveWeekDue />
                             <Button asChild variant="outline" className="self-start">
                               <Link to={pages.diary}>Write today's diary</Link>
                             </Button>

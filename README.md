@@ -16,7 +16,7 @@ The app runs at `plan-routine.<root domain>` behind the shared owner-only sign-i
 
 ## Features
 
-- **Today:** one daily checklist built from the daily, weekly, 4-week and 12-week routines, with amounts and skips.
+- **Today:** the daily checklist, the weekly routines still open this week, and the 4-week and 12-week routines still open in the last 7 days of their period, with amounts and skips.
 - **Routines:** daily, weekly, 4-week and 12-week routines with schedules, linked to goals.
 - **Plans and Mandalart:** plans with goals, and a Mandalart grid editor to break a goal into parts.
 - **Diary and records:** a diary with mood and scores, and a history of past days.
