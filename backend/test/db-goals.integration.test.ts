@@ -235,6 +235,39 @@ test(
             );
             assert.equal(must(row.rows[0]).reviewed_at, null);
             assert.equal(must(row.rows[0]).status, 'planned');
+
+            // #531: a status set on the Plans page survives a review that saves only a note.
+            const setStatus = async (status: string) => {
+              const patched = await call(`/api/plans/${second}`, {
+                method: 'PATCH',
+                body: { status },
+              });
+              assert.equal(patched.status, 200);
+            };
+            const statusAfter = async (achieved: boolean | null, note: string) => {
+              const review = await call('/api/goals/reviews', {
+                method: 'PUT',
+                body: { reviews: [{ id: second, achieved, note }] },
+              });
+              assert.equal(review.status, 200);
+              const { rows } = await client.query<{ status: string; review_note: string }>(
+                'SELECT status, review_note FROM plans WHERE id = $1',
+                [second],
+              );
+              assert.equal(must(rows[0]).review_note, note);
+              return must(rows[0]).status;
+            };
+            await setStatus('done');
+            assert.equal(await statusAfter(null, 'Only a note'), 'done');
+            await setStatus('dropped');
+            assert.equal(await statusAfter(null, 'Another note'), 'dropped');
+            // An answer still sets the status, and clearing it returns the goal to planned.
+            assert.equal(await statusAfter(true, 'Another note'), 'done');
+            assert.equal(await statusAfter(null, 'Another note'), 'planned');
+            // The same answer with a new note does not undo a later status change either.
+            assert.equal(await statusAfter(true, 'Met'), 'done');
+            await setStatus('in_progress');
+            assert.equal(await statusAfter(true, 'Met, still going'), 'in_progress');
           },
           { today: () => today },
         );
