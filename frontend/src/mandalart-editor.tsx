@@ -18,6 +18,8 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
+import { LeaveDialog } from './leave-dialog';
+import { useLeaveGuard } from './leave-guard';
 import { useCreateKey } from './lib/create-key';
 import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
 import { errorText } from './lib/use-notice';
@@ -33,7 +35,6 @@ import {
   subGoalNumber,
 } from './mandalart-cells';
 import { MandalartGrid } from './mandalart-grid';
-import { useLeaveGuard } from './mandalart-leave';
 
 const maxLength = 100;
 const positions = Array.from({ length: 9 }, (_, index) => index);
@@ -272,14 +273,7 @@ export function MandalartEditor({
         confirmLabel="Discard"
         onConfirm={() => onDone()}
       />
-      <ConfirmDialog
-        open={guard.pending}
-        onOpenChange={(open) => !open && guard.stay()}
-        title="Leave without saving?"
-        description="What you typed will be lost."
-        confirmLabel="Leave"
-        onConfirm={guard.leave}
-      />
+      <LeaveDialog guard={guard} />
     </form>
   );
 }

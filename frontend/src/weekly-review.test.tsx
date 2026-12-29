@@ -1,10 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render as renderUi, screen, within } from '@testing-library/react';
+import { Link, MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { createQueryClient } from './lib/query';
 import { getLive } from './test/live';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 import { WeeklyReview } from './weekly-review';
 
 const thisWeek = {
@@ -190,7 +191,9 @@ function liveApi() {
   const open = () =>
     renderUi(
       <QueryClientProvider client={client}>
-        <WeeklyReview />
+        <MemoryRouter>
+          <WeeklyReview />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
   return { server, client, open };
@@ -244,4 +247,41 @@ test('saved notes stay on screen when the reload after the save fails', async ()
   await flush();
   expect(server.notes.wentWell).toBe('Kept');
   expect(wentWell()).toHaveValue('Kept');
+});
+
+const leaving = (
+  <>
+    <WeeklyReview />
+    <Link to="/elsewhere">Elsewhere</Link>
+  </>
+);
+const askLeave = () => screen.findByRole('dialog', { name: 'Leave without saving?' });
+
+test('leaving with a typed note asks first, and Cancel keeps the note (#536)', async () => {
+  api();
+  render(leaving);
+  await flush();
+  type('What went well', 'Typed, not saved');
+  // The draft of a week that is not on screen counts too.
+  fireEvent.click(screen.getByRole('button', { name: /Previous week/ }));
+  await flush();
+  fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  fireEvent.click(within(await askLeave()).getByRole('button', { name: 'Cancel' }));
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
+  await flush();
+  expect(wentWell()).toHaveValue('Typed, not saved');
+  fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  fireEvent.click(within(await askLeave()).getByRole('button', { name: 'Leave' }));
+  expect(await screen.findByText('Elsewhere page')).toBeInTheDocument();
+});
+
+test('text typed back to the saved note does not ask', async () => {
+  api();
+  render(leaving);
+  await flush();
+  type('What went well', 'Ran twice!');
+  type('What went well', 'Ran twice');
+  fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  expect(await screen.findByText('Elsewhere page')).toBeInTheDocument();
 });

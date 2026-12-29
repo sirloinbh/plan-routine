@@ -1,8 +1,9 @@
 import { act, configure, fireEvent, screen, within } from '@testing-library/react';
+import { Link } from 'react-router';
 import { describe, expect, test, vi } from 'vitest';
 
 import { getLive, queryLive } from './test/live';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 import { TwelveWeek } from './twelve-week';
 
 // Effects and state updates must survive React running them twice.
@@ -928,5 +929,43 @@ describe('linking routines to goals', () => {
     api.removeElsewhere(2);
     await reloadList();
     expect(within(goalsCard()).queryByText(/Could not save routine links/)).not.toBeInTheDocument();
+  });
+});
+
+describe('leaving the page (#536)', () => {
+  const leaving = (
+    <>
+      <TwelveWeek />
+      <Link to="/elsewhere">Elsewhere</Link>
+    </>
+  );
+  const leave = () => fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  const note = () => screen.getByLabelText('Note');
+
+  test('a typed review asks first, and Cancel keeps the text', async () => {
+    goalsApi({ last: [pending(1, 'Read a book')] });
+    render(leaving);
+    await flush();
+    fireEvent.change(note(), { target: { value: 'Half way' } });
+    leave();
+    const ask = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    await flush();
+    expect(note()).toHaveValue('Half way');
+    leave();
+    const again = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    fireEvent.click(within(again).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('Elsewhere page')).toBeInTheDocument();
+  });
+
+  test('a saved review leaves without a question', async () => {
+    goalsApi({ last: [pending(1, 'Read a book')] });
+    render(leaving);
+    await flush();
+    fireEvent.change(note(), { target: { value: 'Done' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    await flush();
+    leave();
+    expect(await screen.findByText('Elsewhere page')).toBeInTheDocument();
   });
 });

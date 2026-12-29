@@ -7,9 +7,10 @@ import { useNavigate } from 'react-router';
 // - back and forward: a copy of the current history entry (the "guard entry") is pushed on top, so Back lands on the
 //   page itself; the guard then steps forward again and asks. "Leave" goes two steps back, to the page before this one.
 // The screen shows its confirm dialog while `pending` is true: `stay` closes it, `leave` goes where the owner was going.
+export type LeaveGuard = { pending: boolean; stay: () => void; leave: () => void };
 type Leaving = { kind: 'link'; to: string } | { kind: 'history' };
 
-export function useLeaveGuard(dirty: boolean) {
+export function useLeaveGuard(dirty: boolean): LeaveGuard {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   // Set once the owner chose to leave, so the cleanup below does not undo a step the leave already takes.
