@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { emptyGrid, mirrorGrid } from './mandalart-cells';
 import { Mandalarts, MandalartView } from './mandalarts';
 import { findLive } from './test/live';
 import { must } from './test/must.js';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 
 type Stored = { id: number; title: string; cells: string[][] };
 type Write = { method: string; path: string; body?: Record<string, unknown> | undefined };
@@ -62,13 +62,14 @@ function api(seed: Stored[] = [], options: { failSave?: string; failLoad?: strin
 
 function screens(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <>
       <Routes>
         <Route path="/mandalarts" element={<Mandalarts />} />
         <Route path="/mandalarts/:id" element={<MandalartView />} />
       </Routes>
-      <a href="/elsewhere">Elsewhere</a>
-    </MemoryRouter>,
+      <Link to="/elsewhere">Elsewhere</Link>
+    </>,
+    path,
   );
 }
 
@@ -110,19 +111,18 @@ test('the open-in-edit flag is read once, so a reload shows the grid instead of 
     return null;
   }
   render(
-    <MemoryRouter initialEntries={[{ pathname: '/mandalarts/5', state: { edit: true } }]}>
-      <Routes>
-        <Route
-          path="/mandalarts/:id"
-          element={
-            <>
-              <MandalartView />
-              <StateProbe />
-            </>
-          }
-        />
-      </Routes>
-    </MemoryRouter>,
+    <Routes>
+      <Route
+        path="/mandalarts/:id"
+        element={
+          <>
+            <MandalartView />
+            <StateProbe />
+          </>
+        }
+      />
+    </Routes>,
+    { pathname: '/mandalarts/5', state: { edit: true } },
   );
   expect(await screen.findByLabelText('Main goal', { selector: 'input' })).toHaveValue(
     'Be healthy',
