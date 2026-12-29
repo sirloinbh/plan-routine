@@ -209,6 +209,7 @@ test('a removal that fails stays on its own row', async () => {
 test('a checklist item opens its project in a new tab, safely', () => {
   render(
     <Checklist
+      date="2026-10-22"
       title="Reading"
       items={[
         {
@@ -233,6 +234,7 @@ test('a checklist item opens its project in a new tab, safely', () => {
 test('a checklist never renders an address that is not http or https', () => {
   render(
     <Checklist
+      date="2026-10-22"
       title="Reading"
       items={[
         {
