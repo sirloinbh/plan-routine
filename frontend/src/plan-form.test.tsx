@@ -122,6 +122,7 @@ test('a plan added on a tab shows there after saving, without a reload', async (
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByText('In progress')).toBeInTheDocument();
   expect(await findLive('status')).toHaveTextContent('Added "Finish report"');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add plan' })).toHaveFocus());
   expect(api.writes[0]).toMatchObject({
     method: 'POST',
     path: '/api/plans',
@@ -241,4 +242,6 @@ test('an unchanged form closes at once', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Edit plan' });
   fireEvent.keyDown(within(dialog).getByLabelText('Title'), { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  // Back on the row it was opened from (#550).
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Kept' })).toHaveFocus());
 });

@@ -1,4 +1,5 @@
 import {
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -27,6 +28,7 @@ import { dateHeading, weekdayDate } from './format-date';
 import { formatDate, serviceToday } from './lib/format';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
+import { useReturnFocus } from './lib/use-return-focus';
 import { cn } from './lib/utils';
 import { groupByCategory } from './routine-groups';
 import type { Routine } from './routines';
@@ -101,7 +103,7 @@ function Calendar({
 }: {
   data: MonthData;
   selected: string | null;
-  onSelect: (date: string) => void;
+  onSelect: (date: string, event: MouseEvent<HTMLElement>) => void;
 }) {
   const firstWeekday = weekdayIndex(`${data.month}-01`);
   return (
@@ -132,7 +134,7 @@ function Calendar({
                 day.date === selected ? 'border-foreground' : 'hover:border-muted-foreground',
                 day.date === data.today && 'font-semibold',
               )}
-              onClick={() => onSelect(day.date)}
+              onClick={(event) => onSelect(day.date, event)}
             >
               <span>{Number(day.date.slice(8))}</span>
               {/* text-caption has a muted colour of its own; the count takes the colour of its shade. */}
@@ -367,7 +369,13 @@ function RecordsFrom({ linked }: { linked: string | null }) {
   const closeSheet = useCallback(() => setSheetOpen(false), []);
   useSheetHistory(sheetOpen && !wide, closeSheet);
 
-  const selectDay = (date: string) => {
+  // The day's button gets the focus back when the sheet closes; a day opened by the address has none, so the month
+  // heading takes it (#550).
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { remember, onCloseAutoFocus } = useReturnFocus(heading);
+
+  const selectDay = (date: string, event: MouseEvent<HTMLElement>) => {
+    remember(event);
     setChosen(date);
     setSheetOpen(true);
     // The same day changes nothing the load depends on, so ask for it again.
@@ -412,7 +420,9 @@ function RecordsFrom({ linked }: { linked: string | null }) {
     <div className="flex flex-col gap-6">
       <Card role="region" aria-label={`${monthLabel(data.month)} calendar`}>
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle asHeading="h2">{monthLabel(data.month)}</CardTitle>
+          <CardTitle asHeading="h2" ref={heading} tabIndex={-1} className="outline-none">
+            {monthLabel(data.month)}
+          </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <MonthField
               label="Go to month"
@@ -465,7 +475,11 @@ function RecordsFrom({ linked }: { linked: string | null }) {
         detail
       ) : (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
+          <SheetContent
+            side="bottom"
+            className="max-h-[90dvh] overflow-y-auto"
+            onCloseAutoFocus={onCloseAutoFocus}
+          >
             <SheetHeader>
               <SheetTitle>{selected ? dateHeading(selected, data.today) : 'Day'}</SheetTitle>
               <SheetDescription className="sr-only">Records of the chosen day</SheetDescription>

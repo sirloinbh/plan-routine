@@ -218,6 +218,8 @@ test('a failed background reload of the list keeps the New Mandalart dialog open
   returnToTab();
   expect(await screen.findByText('The server is restarting')).toBeInTheDocument();
   expect(field('Title', within(dialog))).toHaveValue('Work');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'New Mandalart' })).toHaveFocus());
 });
 
 test('cancelling asks before dropping typed input, and a link inside the app asks too', async () => {

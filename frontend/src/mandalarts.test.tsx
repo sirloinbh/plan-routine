@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { Route, Routes } from 'react-router';
 import { expect, test, vi } from 'vitest';
@@ -115,6 +115,10 @@ test('tapping a block zooms it in a dialog that can be closed', async () => {
   ).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  // The keyboard goes on from the button that opened it (#550).
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Zoom in on Sub-goal 1: Sleep well' })).toHaveFocus(),
+  );
 });
 
 test('a missing Mandalart and a bad address are errors, not a blank page', async () => {
@@ -180,4 +184,11 @@ test('an editable grid opens a cell in a bottom sheet and steps through the bloc
   expect(within(sheet).getByRole('button', { name: 'Next cell' })).toBeDisabled();
   fireEvent.click(within(sheet).getByRole('button', { name: 'Previous cell' }));
   expect(within(sheet).getByRole('button', { name: 'Next cell' })).toBeEnabled();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+  // Back on the cell it was opened from, whose name now has the new text (#550).
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Edit Action 2 of sub-goal 1: In bed by 10' }),
+    ).toHaveFocus(),
+  );
 });

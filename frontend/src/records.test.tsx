@@ -578,6 +578,7 @@ test('on a phone the chosen day opens in a bottom sheet and the back gesture clo
   await flush();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'October 2026 calendar' })).toBeVisible();
+  await waitFor(() => expect(dayButton('2026-10-20')).toHaveFocus());
 });
 
 test('on a phone a day named in the address opens in its sheet (#541)', async () => {
@@ -586,4 +587,9 @@ test('on a phone a day named in the address opens in its sheet (#541)', async ()
   expect(
     within(screen.getByRole('dialog')).getByRole('region', { name: 'Records for Sep 5, 2026' }),
   ).toBeVisible();
+  // No button opened it, so closing it goes to the month heading (#550).
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'September 2026' })).toHaveFocus(),
+  );
 });

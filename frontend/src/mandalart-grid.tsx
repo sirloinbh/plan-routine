@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type MouseEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import {
@@ -17,6 +17,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from './components/ui/sheet';
+import { useReturnFocus } from './lib/use-return-focus';
 import { blockName, cellAt, cellLabel, centre, subGoalNumber } from './mandalart-cells';
 
 // The main goal is the strongest, the sub-goals (in block 4 and as the centre of each other block) are marked.
@@ -42,7 +43,7 @@ function Block({
   block: number;
   large?: boolean;
   /** #415 When set, a cell is a button that opens it for editing. */
-  onPick?: (block: number, position: number) => void;
+  onPick?: (block: number, position: number, event: MouseEvent<HTMLElement>) => void;
 }) {
   return (
     <ol
@@ -63,7 +64,7 @@ function Block({
             <button
               type="button"
               aria-label={`Edit ${cellLabel(cells, block, position)}`}
-              onClick={() => onPick(block, position)}
+              onClick={(event) => onPick(block, position, event)}
               className="flex size-full min-h-0 items-center justify-center text-center focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <span aria-hidden className={fittingLines}>
@@ -92,22 +93,36 @@ export function MandalartGrid({
 }) {
   const [zoomed, setZoomed] = useState<number | null>(null);
   const [picked, setPicked] = useState<{ block: number; position: number } | null>(null);
+  // Both open by state, so the button that opened them is remembered here (#550).
+  const grid = useRef<HTMLDivElement>(null);
+  const { remember, onCloseAutoFocus } = useReturnFocus(grid);
   return (
     <>
-      <div className="mx-auto grid w-full max-w-3xl grid-cols-3 gap-2" data-testid="mandalart-grid">
+      <div
+        ref={grid}
+        tabIndex={-1}
+        className="mx-auto grid w-full max-w-3xl grid-cols-3 gap-2 outline-none"
+        data-testid="mandalart-grid"
+      >
         {cells.map((_, block) => (
           <div key={block} className="flex flex-col gap-1">
             <Block
               cells={cells}
               block={block}
               {...(onCellChange && {
-                onPick: (b: number, p: number) => setPicked({ block: b, position: p }),
+                onPick: (b: number, p: number, event: MouseEvent<HTMLElement>) => {
+                  remember(event);
+                  setPicked({ block: b, position: p });
+                },
               })}
             />
             <button
               type="button"
               aria-label={`Zoom in on ${blockName(cells, block)}`}
-              onClick={() => setZoomed(block)}
+              onClick={(event) => {
+                remember(event);
+                setZoomed(block);
+              }}
               className="min-h-8 rounded-md px-1 text-caption text-muted-foreground underline-offset-2 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none pointer-coarse:min-h-11"
             >
               Zoom in
@@ -116,7 +131,7 @@ export function MandalartGrid({
         ))}
       </div>
       <Dialog open={zoomed !== null} onOpenChange={(open) => !open && setZoomed(null)}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
           {zoomed !== null && (
             <>
               <DialogHeader>
@@ -131,7 +146,13 @@ export function MandalartGrid({
         </DialogContent>
       </Dialog>
       {onCellChange && (
-        <CellSheet cells={cells} picked={picked} onPick={setPicked} onCellChange={onCellChange} />
+        <CellSheet
+          cells={cells}
+          picked={picked}
+          onPick={setPicked}
+          onCellChange={onCellChange}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
       )}
     </>
   );
@@ -149,11 +170,13 @@ function CellSheet({
   picked,
   onPick,
   onCellChange,
+  onCloseAutoFocus,
 }: {
   cells: string[][];
   picked: { block: number; position: number } | null;
   onPick: (cell: { block: number; position: number } | null) => void;
   onCellChange: (block: number, position: number, value: string) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   // Kept while the sheet closes, so it does not flash empty.
   const at = picked ?? { block: centre, position: centre };
@@ -167,7 +190,7 @@ function CellSheet({
         : `Action ${subGoalNumber(target.position)} of sub-goal ${subGoalNumber(target.block)}`;
   return (
     <Sheet open={picked !== null} onOpenChange={(open) => !open && onPick(null)}>
-      <SheetContent side="bottom" className="p-4">
+      <SheetContent side="bottom" className="p-4" onCloseAutoFocus={onCloseAutoFocus}>
         <SheetHeader className="p-0">
           <SheetTitle>{blockName(cells, at.block)}</SheetTitle>
           <SheetDescription>Cell {at.position + 1} of 9 in this block.</SheetDescription>
