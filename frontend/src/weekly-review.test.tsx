@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render as renderUi, screen, within } from '@testing-library/react';
-import { Link, MemoryRouter } from 'react-router';
+import { Link } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { createQueryClient } from './lib/query';
 import { getLive } from './test/live';
-import { renderInRouter as render } from './test/router';
+import { inRouter, renderInRouter as render } from './test/router';
 import { WeeklyReview } from './weekly-review';
 
 const thisWeek = {
@@ -190,11 +190,7 @@ function liveApi() {
   const client = createQueryClient();
   const open = () =>
     renderUi(
-      <QueryClientProvider client={client}>
-        <MemoryRouter>
-          <WeeklyReview />
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <QueryClientProvider client={client}>{inRouter(<WeeklyReview />)}</QueryClientProvider>,
     );
   return { server, client, open };
 }
