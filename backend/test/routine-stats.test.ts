@@ -477,6 +477,45 @@ test('a routine with a unit totals the amounts of its checks per week and four-w
   assert.equal(other.unit, null);
 });
 
+test('an amount target counts the days a routine is due: its weekdays, without skipped days (#529)', () => {
+  const amounts = { unit: 'pages', targetAmount: 20 };
+  const stats = buildStats({
+    today,
+    anchorDate,
+    routines: [
+      routine({ id: 1, ...amounts }),
+      routine({ id: 2, ...amounts, weekdays: [1, 3, 5] }), // Monday, Wednesday and Friday
+      routine({ id: 3, ...amounts, cadence: 'weekly' }),
+    ],
+    checks: ['2026-10-12', '2026-10-14', '2026-10-16'].map((periodStart) => ({
+      routineId: 2,
+      periodStart,
+      amount: 20,
+    })),
+    skips: [{ routineId: 2, periodStart: '2026-10-19' }],
+  });
+  const weeks = (id: number) =>
+    stats.items.find((item) => item.id === id)?.amountTotals?.weeks.slice(0, 2);
+  // Last week was fully done: 60 pages on 3 due days of 20. This week one of the 3 days is skipped.
+  assert.deepEqual(
+    weeks(2)?.map(({ total, dueDays }) => [total, dueDays]),
+    [
+      [0, 2],
+      [60, 3],
+    ],
+  );
+  assert.deepEqual(
+    weeks(1)?.map(({ dueDays }) => dueDays),
+    [7, 7],
+  );
+  assert.deepEqual(
+    weeks(3)?.map(({ dueDays }) => dueDays),
+    [null, null],
+  );
+  const every = stats.items.find((item) => item.id === 1);
+  assert.equal(must(every?.amountTotals?.fourWeeks[0]).dueDays, 28);
+});
+
 test('a grouped row counts as that many N-per-week checks', () => {
   const isChecked = checkLookup([
     { routineId: 1, periodStart: '2026-10-11', count: 3 },
