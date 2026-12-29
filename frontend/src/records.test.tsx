@@ -593,3 +593,25 @@ test('on a phone a day named in the address opens in its sheet (#541)', async ()
     expect(screen.getByRole('heading', { name: 'September 2026' })).toHaveFocus(),
   );
 });
+
+test('the day links to its diary, to write or to edit it (#545)', async () => {
+  recordsApi();
+  render(<Records />);
+  await flush();
+  expect(screen.getByRole('link', { name: 'Write diary' })).toHaveAttribute(
+    'href',
+    `/diary?date=${today}`,
+  );
+  fireEvent.click(dayButton('2026-10-20'));
+  await flush();
+  expect(screen.getByRole('link', { name: 'Edit diary' })).toHaveAttribute(
+    'href',
+    '/diary?date=2026-10-20',
+  );
+  fireEvent.click(dayButton('2026-10-01'));
+  await flush();
+  expect(screen.getByRole('link', { name: 'Write diary' })).toHaveAttribute(
+    'href',
+    '/diary?date=2026-10-01',
+  );
+});

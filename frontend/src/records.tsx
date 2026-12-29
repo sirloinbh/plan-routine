@@ -7,8 +7,9 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
+import { dateFromAddress, diaryDayPath } from './address-date';
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { bandLevel } from './components/month-calendar/heatmap-bands';
 import { Badge } from './components/ui/badge';
@@ -25,7 +26,7 @@ import {
   SheetTitle,
 } from './components/ui/sheet';
 import { dateHeading, weekdayDate } from './format-date';
-import { formatDate, serviceToday } from './lib/format';
+import { formatDate } from './lib/format';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { useReturnFocus } from './lib/use-return-focus';
@@ -178,6 +179,12 @@ function DayDetail({ day }: { day: DayData }) {
         { label: 'To do tomorrow', text: day.diary.tomorrowNote },
       ].filter((note) => note.text)
     : [];
+  // #545 The entry is written on the Diary page, opened on this day.
+  const diaryLink = (
+    <Button asChild variant="outline" size="sm" className="self-start">
+      <Link to={diaryDayPath(day.date)}>{day.diary ? 'Edit diary' : 'Write diary'}</Link>
+    </Button>
+  );
 
   return (
     <div
@@ -198,6 +205,7 @@ function DayDetail({ day }: { day: DayData }) {
           title="No records for this day"
           description="There are no routines or diary entries."
           headingLevel="h3"
+          action={diaryLink}
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -260,22 +268,13 @@ function DayDetail({ day }: { day: DayData }) {
               ) : (
                 <p className="text-body-sm text-muted-foreground">No diary entry for this day</p>
               )}
+              {diaryLink}
             </CardContent>
           </Card>
         </div>
       )}
     </div>
   );
-}
-
-// The day in ?date=YYYY-MM-DD, if it is a real date that can have records (2000-01-01 to today by this device's clock).
-function dateFromAddress(search: string) {
-  const date = new URLSearchParams(search).get('date');
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  // An impossible day such as 02-30 rolls over, so it no longer reads back as the same date.
-  const parsed = new Date(`${date}T00:00:00Z`);
-  const real = !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
-  return real && date >= '2000-01-01' && date <= serviceToday() ? date : null;
 }
 
 const WIDE = '(min-width: 768px)';

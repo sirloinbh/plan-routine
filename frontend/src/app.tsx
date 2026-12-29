@@ -21,7 +21,7 @@ import { Toaster } from './components/ui/sonner';
 import { DailyChecklist } from './daily-checklist';
 import { FirstRunGuide } from './first-run-guide';
 import { GuardedNavigation } from './guarded-navigation';
-import { type Health, healthText } from './health';
+import { type Health, healthText, useHealth } from './health';
 import { CalendarIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { PhoneNav } from './main-nav';
@@ -99,23 +99,6 @@ const navGroups: NavGroup[] = [
   { heading: 'Review', items: reviewPages },
 ];
 const nav = navOrder(navGroups, otherPages);
-
-function useHealth() {
-  const [health, setHealth] = useState<Health>({ state: 'loading' });
-  useEffect(() => {
-    fetch('/api/health')
-      .then(async (response) => {
-        const data = (await response.json()) as { today?: string; error?: string };
-        setHealth(
-          response.ok && data.today
-            ? { state: 'ok', today: data.today }
-            : { state: 'error', message: data.error ?? 'Cannot check the server status' },
-        );
-      })
-      .catch(() => setHealth({ state: 'error', message: 'Cannot reach the server' }));
-  }, []);
-  return health;
-}
 
 function Page({
   title,
