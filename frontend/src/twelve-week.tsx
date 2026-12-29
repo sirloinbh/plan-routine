@@ -1,5 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Badge } from './components/ui/badge';
@@ -11,6 +18,8 @@ import { Spinner } from './components/ui/spinner';
 import { useFocusRequest } from './focus-moves';
 import { GoalRoutineLinks, type LinkedRoutine } from './goal-routine-links';
 import { LabeledTextarea } from './labeled-textarea';
+import { LeaveDialog } from './leave-dialog';
+import { useLeaveGuard } from './leave-guard';
 import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
@@ -70,12 +79,15 @@ function PastPeriod({
   movedNotice,
   onSaving,
   onSaved,
+  onUnsaved,
 }: {
   past: GoalPeriod;
   // A card that changed lists mounted anew, so its message comes from above.
   movedNotice: NoticeValue | undefined;
   onSaving: () => void;
   onSaved: (goals: Goal[]) => void;
+  // Counts the cards with an unsaved review, so the page asks once whichever card it is.
+  onUnsaved: Dispatch<SetStateAction<number>>;
 }) {
   // Only what was edited; the rest shows what the server has, so a reload loses no typing.
   const [drafts, setDrafts] = useState<Record<number, ReviewDraft>>({});
@@ -84,6 +96,15 @@ function PastPeriod({
   const { notice, status, error, clear } = useNotice();
   const draftOf = (goal: Goal): ReviewDraft =>
     drafts[goal.id] ?? { achieved: goal.achieved, note: goal.reviewNote ?? '' };
+  const dirty = past.goals.some((goal) => {
+    const { achieved, note } = draftOf(goal);
+    return achieved !== goal.achieved || note !== (goal.reviewNote ?? '');
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    onUnsaved((count) => count + 1);
+    return () => onUnsaved((count) => count - 1);
+  }, [dirty, onUnsaved]);
   // Ignored while saving rather than disabled, which keeps keyboard focus on the radio.
   const edit = (goal: Goal, change: Partial<ReviewDraft>) => {
     if (saving) return;
@@ -496,6 +517,8 @@ export function TwelveWeek() {
   const reviewNotice = useNotice();
   const [movedCard, setMovedCard] = useState<string | null>(null);
   const { beginChange, requestFocus } = useFocusRequest(() => true);
+  const [unsavedReviews, setUnsavedReviews] = useState(0);
+  const guard = useLeaveGuard(unsavedReviews > 0);
   useReloadWhenCurrent(goalsQuery, goalsPath);
   const reload = () => void goalsQuery.refetch();
   const patchData = (change: (current: GoalsData) => GoalsData) =>
@@ -539,6 +562,7 @@ export function TwelveWeek() {
         reviewNotice.clear();
       }}
       onSaved={(saved) => reviewSaved(past, saved)}
+      onUnsaved={setUnsavedReviews}
     />
   );
   const toReview = data?.past.filter(needsReview) ?? [];
@@ -565,6 +589,7 @@ export function TwelveWeek() {
         emptyHint="Add something to do once every 12 weeks below."
       />
       {reviewed.map(pastCard)}
+      <LeaveDialog guard={guard} />
     </div>
   );
 }

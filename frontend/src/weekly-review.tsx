@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { addDays } from './components/ui/date-fields';
 import { Notice } from './components/ui/notice';
 import { LabeledTextarea } from './labeled-textarea';
+import { LeaveDialog } from './leave-dialog';
+import { useLeaveGuard } from './leave-guard';
 import { formatDate } from './lib/format';
 import { NextIcon, PreviousIcon } from './lib/icons';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
@@ -54,7 +56,12 @@ function NotesForm({
   const queryClient = useQueryClient();
   const wentWell = draft?.wentWell ?? data.notes.wentWell ?? '';
   const toChange = draft?.toChange ?? data.notes.toChange ?? '';
-  const edit = (change: Draft) => onDraft(data.week.start, { ...draft, ...change });
+  const edit = (field: keyof Draft, value: string) => {
+    const { [field]: _old, ...rest } = draft ?? {};
+    // Typed back to the saved text: nothing is unsaved in this note any more.
+    const next = value === (data.notes[field] ?? '') ? rest : { ...rest, [field]: value };
+    onDraft(data.week.start, Object.keys(next).length > 0 ? next : null);
+  };
   const { notice, status, error, clear } = useNotice();
   const save = useApiMutation<{ notes: Notes }, Notes>(
     (body) => ({ path: `${path}/${data.week.start}`, method: 'PUT', body }),
@@ -95,7 +102,7 @@ function NotesForm({
         limit={noteLimit}
         readOnly={save.isPending}
         invalid={wentWell.trim().length > noteLimit}
-        onChange={(value) => edit({ wentWell: value })}
+        onChange={(value) => edit('wentWell', value)}
       />
       <LabeledTextarea
         id="review-to-change"
@@ -105,7 +112,7 @@ function NotesForm({
         limit={noteLimit}
         readOnly={save.isPending}
         invalid={toChange.trim().length > noteLimit}
-        onChange={(value) => edit({ toChange: value })}
+        onChange={(value) => edit('toChange', value)}
       />
       <Notice notice={notice} className="wrap-anywhere" />
       <Button type="submit" className="self-start" disabled={save.isPending || tooLong}>
@@ -122,6 +129,8 @@ export function WeeklyReview() {
   const [drafts, setDrafts] = useState<Drafts>({});
   const keepDraft = (start: string, notes: Draft | null) =>
     setDrafts(({ [start]: _old, ...rest }) => (notes ? { ...rest, [start]: notes } : rest));
+  // The drafts of the weeks not on screen would be lost too.
+  const guard = useLeaveGuard(Object.keys(drafts).length > 0);
   const query = useApiQuery<ReviewData>(
     apiKey(path, week ?? 'current'),
     week ? `${path}?week=${week}` : path,
@@ -216,6 +225,7 @@ export function WeeklyReview() {
         draft={drafts[data.week.start]}
         onDraft={keepDraft}
       />
+      <LeaveDialog guard={guard} />
     </div>
   );
 }

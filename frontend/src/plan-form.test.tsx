@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { Plans } from './plans';
 import { findLive } from './test/live';
 import { must } from './test/must.js';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 
 configure({ reactStrictMode: true });
 
@@ -212,4 +212,33 @@ test('a failed delete keeps the plan and announces the error', async () => {
   expect(within(dialog).getByRole('alert')).toHaveTextContent('The server failed');
   expect(dialog.querySelector('p p, p div')).toBeNull();
   expect(screen.getByText('Stays')).toBeInTheDocument();
+});
+
+test('closing the form with changed fields asks first (#536)', async () => {
+  const api = plansApi();
+  render(<Plans />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add plan' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add plan' });
+  const title = within(dialog).getByLabelText('Title');
+  fireEvent.change(title, { target: { value: 'Typed' } });
+  title.focus();
+  fireEvent.keyDown(title, { key: 'Escape' });
+  const ask = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+  fireEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(title).toHaveFocus());
+  expect(title).toHaveValue('Typed');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  const again = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+  fireEvent.click(within(again).getByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(api.writes).toHaveLength(0);
+});
+
+test('an unchanged form closes at once', async () => {
+  plansApi([plan(1, 'week', 'Kept')]);
+  render(<Plans />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Kept' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit plan' });
+  fireEvent.keyDown(within(dialog).getByLabelText('Title'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
