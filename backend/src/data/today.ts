@@ -1,18 +1,12 @@
+import { listMonthDays } from './records.js';
 import type { Db } from './routines.js';
 import { onlyRow } from './rows.js';
 
-/** How many daily routines are active on `date` and how many of them are checked. */
+/**
+ * How many daily routines count on `date` and how many of them are checked. It is the records page's own query, so the
+ * home screen and the app agree on days a routine does not run, skipped routines and past dates (#527).
+ */
 export async function dailyFigures(db: Db, date: string) {
-  const rows = (
-    await db.query<{ total: number; checked: number }>(
-      `SELECT COUNT(*)::int AS total,
-              COUNT(c.routine_id)::int AS checked
-       FROM routines r
-       LEFT JOIN routine_checks c ON c.routine_id = r.id AND c.period_start = $1
-       WHERE r.cadence = 'daily' AND r.archived_at IS NULL`,
-      [date],
-    )
-  ).rows;
-  const row = onlyRow(rows);
-  return { total: row.total, checked: row.checked };
+  const { total, checked } = onlyRow(await listMonthDays(db, date, date));
+  return { total, checked };
 }
