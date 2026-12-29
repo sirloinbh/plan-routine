@@ -266,20 +266,20 @@ test('the main menu opens the four-week routine page', async () => {
   window.history.replaceState(null, '', '/');
 });
 
-test('the daily checklist page shows unfinished four-week routines near the period end', async () => {
+test('the Today page shows open weekly, 4-week and 12-week routines (#542)', async () => {
+  const due: Record<string, { id: number; name: string; checked: boolean }> = {
+    '/api/checklist?cadence=weekly': { id: 6, name: 'Clean the bath', checked: false },
+    '/api/checklist?cadence=four_week': { id: 7, name: 'Wash bedding', checked: false },
+    '/api/checklist?cadence=twelve_week': { id: 8, name: 'Reset goals', checked: false },
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) =>
       Promise.resolve(
         new Response(
           JSON.stringify(
-            url === '/api/checklist?cadence=four_week'
-              ? {
-                  ...emptyChecklist,
-                  endsSoon: true,
-                  remainingDays: 3,
-                  items: [{ id: 7, name: 'Wash bedding', checked: false }],
-                }
+            url in due
+              ? { ...emptyChecklist, endsSoon: true, remainingDays: 3, items: [due[url]] }
               : url === '/api/health'
                 ? { today: '2026-10-26' }
                 : pageData(url),
@@ -291,10 +291,9 @@ test('the daily checklist page shows unfinished four-week routines near the peri
   );
   window.history.replaceState(null, '', '/today');
   render(<App />);
-  expect(await screen.findByRole('checkbox', { name: 'Wash bedding' })).toBeInTheDocument();
-  expect(
-    screen.getByRole('region', { name: '4-week routines ending soon checklist' }),
-  ).toBeVisible();
+  for (const { name } of Object.values(due))
+    expect(await screen.findByRole('checkbox', { name })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'This week checklist' })).toBeVisible();
   window.history.replaceState(null, '', '/');
 });
 
