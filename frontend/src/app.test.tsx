@@ -449,14 +449,14 @@ test('each page has its own title, and a move to it focuses its heading (#551)',
   const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
   // The first page leaves the focus alone.
   expect(await heading('Today')).not.toHaveFocus();
-  expect(document.title).toBe('Today · Plan Routine');
+  expect(document.title).toBe('Today · Plan · Practice · Routine · Feedback');
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
   fireEvent.click(within(menu).getByRole('link', { name: 'Diary' }));
   expect(await heading('Diary')).toHaveFocus();
-  expect(document.title).toBe('Diary · Plan Routine');
+  expect(document.title).toBe('Diary · Plan · Practice · Routine · Feedback');
   // The Level page has a header of its own, so its main area takes the focus.
   fireEvent.click(within(menu).getByRole('link', { name: 'Level' }));
-  await waitFor(() => expect(document.title).toBe('Level · Plan Routine'));
+  await waitFor(() => expect(document.title).toBe('Level · Plan · Practice · Routine · Feedback'));
   expect(screen.getByRole('main')).toHaveFocus();
 });
 
