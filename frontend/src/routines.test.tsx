@@ -90,6 +90,7 @@ function routineApi(seed: Seed[] = []) {
         return reply(200, {});
       }
       if (path.endsWith('/move')) {
+        if (found.name === 'Move fails') return reply(500, { error: 'A server error occurred' });
         const group = routines
           .filter((r) => r.category === found.category)
           .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -114,12 +115,18 @@ function routineApi(seed: Seed[] = []) {
         return reply(409, { error: 'This item is already registered' });
       if (body.name === 'Fail') return reply(500, { error: 'A server error occurred' });
       found.name = body.name;
+      if (body.category && body.category !== found.category) {
+        found.category = body.category;
+        found.sortOrder = Math.max(0, ...routines.map((r) => r.sortOrder)) + 1;
+      }
       return reply(200, {});
     }),
   );
   return {
     writes,
     archiveElsewhere: (id: number) => (routines = routines.filter((r) => r.id !== id)),
+    recategoriseElsewhere: (id: number, category: string) =>
+      (routines = routines.map((r) => (r.id === id ? { ...r, category } : r))),
   };
 }
 
@@ -912,9 +919,11 @@ test('a routine picked up by its grip and moved with the keys is one request wit
   fireEvent.keyDown(grip, { key: 'ArrowDown' });
   await waitFor(() => expect(names('Wake-up')).toEqual(['Drink water', 'Wake at 6', 'Stretch']));
   // A swap of neighbours reads the same either way; one request puts the pair in the new order.
-  expect(api.writes).toEqual([
-    { method: 'POST', path: '/api/routines/2/move', body: { position: 0 } },
-  ]);
+  await waitFor(() =>
+    expect(api.writes).toEqual([
+      { method: 'POST', path: '/api/routines/2/move', body: { position: 0 } },
+    ]),
+  );
   // The buttons are still there as the plain way.
   expect(screen.getByRole('button', { name: 'Move Stretch up' })).toBeEnabled();
 });
@@ -937,4 +946,167 @@ test('the times a week is a stepper from once to 7, and once is saved as no coun
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.writes).toHaveLength(1));
   expect(must(api.writes[0]).body).toEqual({ timesPerWeek: 2 });
+});
+
+// #549 The order changes on screen at once and is saved when it stays still.
+const three = [
+  { id: 1, name: 'Wake at 6', category: 'wake' },
+  { id: 2, name: 'Drink water', category: 'wake' },
+  { id: 3, name: 'Stretch', category: 'wake' },
+];
+async function pickUp(name: string) {
+  const grip = await screen.findByRole('button', { name: `Reorder ${name}` });
+  grip.focus();
+  fireEvent.keyDown(grip, { key: ' ' });
+  // A move draws the list again, so the grip is looked up for each key.
+  return (key: string) =>
+    fireEvent.keyDown(screen.getByRole('button', { name: `Reorder ${name}` }), { key });
+}
+
+test('two quick arrow presses move a routine two places with one request (#549)', async () => {
+  const api = routineApi(three);
+  render(<DailyRoutines />);
+  const press = await pickUp('Wake at 6');
+  press('ArrowDown');
+  press('ArrowDown');
+  expect(names('Wake-up')).toEqual(['Drink water', 'Stretch', 'Wake at 6']);
+  expect(screen.getByText('Moved Wake at 6, position 3 of 3.')).toBeInTheDocument();
+  await screen.findByText('Saved the new order');
+  expect(api.writes).toEqual([
+    { method: 'POST', path: '/api/routines/1/move', body: { position: 2 } },
+  ]);
+  await flush();
+  expect(names('Wake-up')).toEqual(['Drink water', 'Stretch', 'Wake at 6']);
+});
+
+test('Escape before the order is saved puts it back and sends nothing (#549)', async () => {
+  const api = routineApi(three);
+  render(<DailyRoutines />);
+  const press = await pickUp('Wake at 6');
+  press('ArrowDown');
+  press('ArrowDown');
+  press('Escape');
+  expect(names('Wake-up')).toEqual(['Wake at 6', 'Drink water', 'Stretch']);
+  // Longer than the wait before a save.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  expect(api.writes).toEqual([]);
+});
+
+test('Escape after a move was saved puts the order back on the server too (#549)', async () => {
+  const api = routineApi(three);
+  render(<DailyRoutines />);
+  const press = await pickUp('Wake at 6');
+  press('ArrowDown');
+  press('ArrowDown');
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  await flush();
+  press('Escape');
+  expect(names('Wake-up')).toEqual(['Wake at 6', 'Drink water', 'Stretch']);
+  await waitFor(() => expect(api.writes).toHaveLength(2));
+  expect(api.writes[1]).toEqual({
+    method: 'POST',
+    path: '/api/routines/1/move',
+    body: { position: 0 },
+  });
+  await flush();
+  expect(names('Wake-up')).toEqual(['Wake at 6', 'Drink water', 'Stretch']);
+});
+
+test('two routines moved in a row are saved one after the other (#549)', async () => {
+  const api = routineApi([...three, { id: 4, name: 'Shower', category: 'wake' }]);
+  render(<DailyRoutines />);
+  const first = await pickUp('Wake at 6');
+  first('ArrowDown');
+  first('ArrowDown');
+  first(' ');
+  const second = await pickUp('Shower');
+  second('ArrowUp');
+  second('ArrowUp');
+  second('ArrowUp');
+  const expected = ['Shower', 'Drink water', 'Stretch', 'Wake at 6'];
+  expect(names('Wake-up')).toEqual(expected);
+  await waitFor(() => expect(api.writes).toHaveLength(2));
+  expect(api.writes.map(({ path, body }) => [path, body])).toEqual([
+    ['/api/routines/1/move', { position: 2 }],
+    ['/api/routines/4/move', { position: 0 }],
+  ]);
+  await flush();
+  expect(names('Wake-up')).toEqual(expected);
+});
+
+test('an order the server refuses is put back with a message (#549)', async () => {
+  routineApi([{ id: 1, name: 'Move fails', category: 'wake' }, ...three.slice(1)]);
+  render(<DailyRoutines />);
+  const press = await pickUp('Move fails');
+  press('ArrowDown');
+  press('ArrowDown');
+  expect(names('Wake-up')).toEqual(['Drink water', 'Stretch', 'Move fails']);
+  expect(await findLive('alert')).toHaveTextContent('The new order was not saved');
+  expect(names('Wake-up')).toEqual(['Move fails', 'Drink water', 'Stretch']);
+});
+
+test('a move still waiting is saved when the page is left, and before another change (#549)', async () => {
+  const api = routineApi(three);
+  const { unmount } = render(<DailyRoutines />);
+  const press = await pickUp('Wake at 6');
+  press('ArrowDown');
+  press('ArrowDown');
+  fireEvent.click(screen.getByRole('button', { name: 'Move Drink water down' }));
+  await waitFor(() => expect(api.writes).toHaveLength(2));
+  expect(api.writes.map(({ body }) => body)).toEqual([{ position: 2 }, { direction: 'down' }]);
+  await flush();
+  const again = await pickUp('Stretch');
+  again('ArrowDown');
+  again('ArrowDown');
+  unmount();
+  await waitFor(() => expect(api.writes).toHaveLength(3));
+  expect(api.writes[2]).toMatchObject({ path: '/api/routines/3/move', body: { position: 2 } });
+});
+
+test('a daily routine moves to another category from its rename form (#546)', async () => {
+  const api = routineApi([...three, { id: 4, name: 'Run', category: 'exercise' }]);
+  render(<DailyRoutines />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename Stretch' }));
+  const category = screen.getByRole('combobox', { name: 'Category of Stretch' });
+  expect(category).toHaveValue('wake');
+  fireEvent.change(category, { target: { value: 'exercise' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(names('Exercise')).toEqual(['Run', 'Stretch']));
+  expect(names('Wake-up')).toEqual(['Wake at 6', 'Drink water']);
+  expect(api.writes).toEqual([
+    { method: 'PATCH', path: '/api/routines/3', body: { name: 'Stretch', category: 'exercise' } },
+  ]);
+  expect(getLive('status')).toHaveTextContent("Moved the routine 'Stretch' to Exercise");
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Stretch' })).toHaveFocus());
+});
+
+test('a weekly routine has no category to choose (#546)', async () => {
+  routineApi([{ id: 8, name: 'Clean', cadence: 'weekly', category: null }]);
+  render(<WeeklyRoutines />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename Clean' }));
+  expect(screen.getByRole('textbox', { name: 'New name for Clean' })).toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Category of Clean' })).not.toBeInTheDocument();
+});
+
+test('a rename leaves a category changed elsewhere alone (#546)', async () => {
+  const api = routineApi(three);
+  render(<DailyRoutines />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename Stretch' }));
+  api.recategoriseElsewhere(3, 'exercise');
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('region', { name: 'Exercise routines' })).getByRole('form', {
+        name: 'Rename Stretch',
+      }),
+    ).toBeInTheDocument(),
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'New name for Stretch' }), {
+    target: { value: 'Stretch well' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(names('Exercise')).toEqual(['Stretch well']));
+  expect(api.writes[0]?.body).toEqual({ name: 'Stretch well' });
 });

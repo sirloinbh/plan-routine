@@ -61,6 +61,7 @@ export function Checklist({
   date,
   title,
   headingLevel = 'h3',
+  weekName = 'this week',
   items,
   onToggle,
   onSkip,
@@ -71,6 +72,8 @@ export function Checklist({
   date: string;
   title: string;
   headingLevel?: 'h2' | 'h3';
+  /** The week an N-per-week count is for: "2/3 last week". */
+  weekName?: string;
   items: ChecklistItem[];
   onToggle: (item: ChecklistItem) => void;
   /** Without both skip handlers the list has no skip controls. */
@@ -118,7 +121,7 @@ export function Checklist({
                   ) : null}
                   {item.timesPerWeek ? (
                     <span className="block text-body-sm text-muted-foreground">
-                      {item.weekChecks ?? 0}/{item.timesPerWeek} this week
+                      {item.weekChecks ?? 0}/{item.timesPerWeek} {weekName}
                     </span>
                   ) : null}
                 </Label>

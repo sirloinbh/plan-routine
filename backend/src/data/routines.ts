@@ -87,6 +87,25 @@ export async function renameRoutine(db: Db, id: number, name: string) {
   return rows[0];
 }
 
+// Renames a daily routine and puts it in `category`. In another category it goes to the end of that group; in its own it
+// keeps its place, so repeating a request changes nothing. Its checks belong to the routine and come with it (#546).
+export async function renameInCategory(
+  client: PoolClient,
+  id: number,
+  name: string,
+  category: string,
+) {
+  const { rows } = await client.query(
+    `UPDATE routines SET name = $1, category = $3::text, updated_at = now(),
+       sort_order = CASE WHEN category = $3::text THEN sort_order ELSE (
+         SELECT COALESCE(MAX(o.sort_order) + 1, 0) FROM routines o
+         WHERE o.cadence = 'daily' AND o.category = $3::text AND o.archived_at IS NULL) END
+     WHERE id = $2 AND cadence = 'daily' AND archived_at IS NULL RETURNING ${routineColumns}`,
+    [name, id, category],
+  );
+  return rows[0];
+}
+
 export type RoutineMove = { direction: 'up' | 'down' } | { position: number };
 
 // Swaps the routine with its neighbour, or puts it at `position` (past the end means the last place), and renumbers

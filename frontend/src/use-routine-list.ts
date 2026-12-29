@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { toastWithUndo } from './components/toasts/toasts';
 import { useFocusRequest } from './focus-moves';
@@ -7,6 +7,8 @@ import { useCreateKey } from './lib/create-key';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import type { ProjectLink } from './project-links';
+import { dailyCategories } from './routine-groups';
+import { droppedRoutine, sameOrder, withGroupOrder } from './routine-order';
 import type { Routine } from './routines';
 import { useReloadWhenShown } from './use-date-change';
 
@@ -20,6 +22,9 @@ export type Schedule = {
 export const noSchedule: Schedule = { weekdays: [], timesPerWeek: null, unit: '', target: '' };
 
 export type RoutineNotice = { kind: 'status' | 'alert'; text: string } | null;
+
+// How long the order must stay still before it is saved, so holding an arrow key sends one request (#549).
+const orderSaveDelayMs = 400;
 
 /** Which control to focus: the first of these that exists and is enabled. */
 const focusKeys = {
@@ -43,7 +48,14 @@ export function useRoutineList(cadence: string) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   // The schedule chosen in each add form (#245): weekdays of a daily routine, times per week of a weekly one.
   const [schedules, setSchedules] = useState<Record<string, Schedule>>({});
-  const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: number;
+    name: string;
+    /** The category chosen for a daily routine (#546). */
+    category: string | null;
+    /** Its category when the form opened. */
+    openedIn: string | null;
+  } | null>(null);
   // The unit and target amount being edited on one routine (#276); the target is text until it is sent.
   const [amountEditing, setAmountEditing] = useState<{
     id: number;
@@ -81,7 +93,14 @@ export function useRoutineList(cadence: string) {
     apiKey('/api/project-links'),
     '/api/project-links',
   );
-  const routines = routinesQuery.data?.routines ?? (routinesQuery.isError ? [] : null);
+  // Orders on screen that the server may not have yet (#549): the ids of each moved group, laid over what was loaded.
+  const [orders, setOrders] = useState<number[][]>([]);
+  const loadedRoutines = routinesQuery.data?.routines;
+  const orderedRoutines = useMemo(
+    () => loadedRoutines && orders.reduce((list, ids) => withGroupOrder(list, ids), loadedRoutines),
+    [loadedRoutines, orders],
+  );
+  const routines = orderedRoutines ?? (routinesQuery.isError ? [] : null);
   const projects = projectsQuery.data?.projects ?? [];
   const loadFailed = routinesQuery.isError;
   // False while there is nothing to show: a failed first load is not an empty list (#538).
@@ -105,6 +124,106 @@ export function useRoutineList(cadence: string) {
   // Picks up changes made elsewhere when the page is shown again.
   useReloadWhenShown(refresh);
 
+  // The move not sent yet, and the moves on their way. Each request moves one routine to a place in the order the
+  // requests before it left, so they go one after another.
+  const unsent = useRef<{
+    from: Routine[];
+    to: Routine[];
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const sending = useRef({ count: 0, last: Promise.resolve(true) });
+
+  const saveOrder = async (from: Routine[], to: Routine[], before: Promise<boolean>) => {
+    let saved = false;
+    try {
+      // A move after a failed one was made on an order the server never had.
+      const drop = (await before) && droppedRoutine(from, to);
+      if (!drop) return false;
+      await write.mutateAsync({
+        path: `/api/routines/${drop.routine.id}/move`,
+        method: 'POST',
+        body: { position: drop.position },
+      });
+      saved = true;
+      const ids = to.map((routine) => routine.id);
+      client.setQueryData<{ routines: Routine[] }>(routinesKey, (current) =>
+        current ? { ...current, routines: withGroupOrder(current.routines, ids) } : current,
+      );
+      setNotice({ kind: 'status', text: 'Saved the new order' });
+      return true;
+    } catch (error) {
+      setNotice({
+        kind: 'alert',
+        text: `The new order was not saved, so it was put back. ${errorText(error)}`,
+      });
+      return false;
+    } finally {
+      sending.current.count -= 1;
+      if (!saved && unsent.current) {
+        clearTimeout(unsent.current.timer);
+        unsent.current = null;
+      }
+      if (sending.current.count === 0) {
+        // The next move starts afresh, also after a failure.
+        sending.current.last = Promise.resolve(true);
+        if (!unsent.current) setOrders([]);
+        void client.invalidateQueries({ queryKey: routinesKey });
+        void client.invalidateQueries({ queryKey: apiKey('/api/checklist') });
+      }
+    }
+  };
+
+  /** Sends the move that is waiting, if any. False when a move on its way failed. */
+  const sendOrder = () => {
+    const move = unsent.current;
+    if (move) {
+      clearTimeout(move.timer);
+      unsent.current = null;
+      sending.current.count += 1;
+      sending.current.last = saveOrder(move.from, move.to, sending.current.last);
+    }
+    return sending.current.last;
+  };
+
+  /**
+   * #549 The group goes from `shown` to `next`: on screen at once, and to the server once the order stays still. Moves
+   * back to where the group was send nothing.
+   */
+  const reorder = (shown: Routine[], next: Routine[]) => {
+    if (sameOrder(shown, next)) return;
+    const waiting = unsent.current;
+    // A second routine moved before the first was sent: one request holds one routine.
+    if (waiting && !sameOrder(waiting.from, next) && !droppedRoutine(waiting.from, next))
+      void sendOrder();
+    const from = unsent.current?.from ?? shown;
+    if (unsent.current) clearTimeout(unsent.current.timer);
+    unsent.current = null;
+    setNotice(null);
+    const ids = next.map((routine) => routine.id);
+    setOrders((current) => [
+      ...current.filter((group) => !group.some((id) => ids.includes(id))),
+      ids,
+    ]);
+    if (!sameOrder(from, next))
+      unsent.current = {
+        from,
+        to: next,
+        timer: setTimeout(() => void sendOrder(), orderSaveDelayMs),
+      };
+    else if (sending.current.count === 0) setOrders([]);
+  };
+
+  // Leaving the page must not lose a move that is still waiting.
+  const sendOnLeave = useEffectEvent(() => void sendOrder());
+  useEffect(() => {
+    const leave = () => sendOnLeave();
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
+  }, []);
+
   const run = async (
     action: () => Promise<unknown>,
     done: string,
@@ -115,6 +234,8 @@ export function useRoutineList(cadence: string) {
     beginChange();
     setNotice(null);
     try {
+      // A move still on its way comes first. If it fails the list on screen changes back, so stop and say so.
+      if (!(await sendOrder())) return false;
       await action();
       setNotice({ kind: 'status', text: done });
       return true;
@@ -180,10 +301,21 @@ export function useRoutineList(cadence: string) {
       setNotice({ kind: 'alert', text: 'Enter a routine name' });
       return;
     }
+    // Sent only when it changed, so a rename leaves a category changed elsewhere alone.
+    const category =
+      editing.category === editing.openedIn
+        ? undefined
+        : dailyCategories.find((known) => known.key === editing.category);
     const ok = await run(
       () =>
-        write.mutateAsync({ path: `/api/routines/${editing.id}`, method: 'PATCH', body: { name } }),
-      `Renamed the routine to '${name}'`,
+        write.mutateAsync({
+          path: `/api/routines/${editing.id}`,
+          method: 'PATCH',
+          body: { name, ...(category ? { category: category.key } : {}) },
+        }),
+      category
+        ? `Moved the routine '${name}' to ${category.label}`
+        : `Renamed the routine to '${name}'`,
       'rename',
     );
     // A failure keeps the form, unless the routine has gone or the edit was cancelled meanwhile.
@@ -219,19 +351,6 @@ export function useRoutineList(cadence: string) {
         : [focusKeys.down(routine.id), focusKeys.up(routine.id)];
     requestFocus([same, other, focusKeys.edit(routine.id), focusKeys.add(draftKey)]);
   };
-
-  // #413 A drop: the routine goes to `position` (counted from 0) in one request. The sortable list keeps focus on
-  // the grip itself, so no focus is requested here.
-  const moveTo = (routine: Routine, position: number) =>
-    run(
-      () =>
-        write.mutateAsync({
-          path: `/api/routines/${routine.id}/move`,
-          method: 'POST',
-          body: { position },
-        }),
-      `Moved the routine '${routine.name}' to place ${position + 1}`,
-    );
 
   // Undo of an archive, or Restore in the archived list (#543): the routine returns at the end of its group with its past records.
   const restore = async (routine: Routine) => {
@@ -377,7 +496,7 @@ export function useRoutineList(cadence: string) {
     add,
     rename,
     move,
-    moveTo,
+    reorder,
     archive,
     restore,
     setDraft,

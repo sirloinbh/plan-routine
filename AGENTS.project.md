@@ -14,4 +14,4 @@ This file holds rules that apply only to plan-routine. The common instructions a
 
 ## Service rules
 
-- **Sign-in and data:** the app is behind the shared owner-only sign-in, and data is per user (`user_id` with row-level security, #399). This replaces the "no login" line in AGENTS.md. A new table of user data needs a `user_id` and a policy, as `database/migrations/019_user_scope.sql` shows.
+- **Sign-in and data:** the app is behind the shared owner-only sign-in, and data is per user (`user_id` with row-level security, #399). A new table of user data needs a `user_id` and a policy, as `database/migrations/019_user_scope.sql` shows.
