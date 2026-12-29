@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { Plans } from './plans';
 import { findLive } from './test/live';
-import { render } from './test/render';
+import { renderInRouter as render } from './test/router';
 
 configure({ reactStrictMode: true });
 

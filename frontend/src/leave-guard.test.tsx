@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { afterEach, expect, test } from 'vitest';
 
-import { ConfirmDialog } from './components/ui/confirm-dialog';
-import { useLeaveGuard } from './mandalart-leave';
+import { LeaveDialog } from './leave-dialog';
+import { useLeaveGuard } from './leave-guard';
 
-// A page with unsaved input that asks the way the Mandalart editor does. It runs on the real browser history
+// A page with unsaved input that asks before it is left. It runs on the real browser history
 // (BrowserRouter on jsdom), because the guard works by stepping through that history.
 function Page() {
   const [dirty, setDirty] = useState(false);
@@ -20,13 +20,7 @@ function Page() {
         Save
       </button>
       <Link to="/elsewhere">Elsewhere</Link>
-      <ConfirmDialog
-        open={guard.pending}
-        onOpenChange={(open) => !open && guard.stay()}
-        title="Leave without saving?"
-        confirmLabel="Leave"
-        onConfirm={guard.leave}
-      />
+      <LeaveDialog guard={guard} />
     </div>
   );
 }
