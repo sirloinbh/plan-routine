@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -18,7 +19,7 @@ import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { useCreateKey } from './lib/create-key';
-import { type ApiRequest, useApiMutation } from './lib/query';
+import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
 import { errorText } from './lib/use-notice';
 import {
   blockName,
@@ -122,21 +123,25 @@ export function MandalartEditor({
   const [discarding, setDiscarding] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
 
-  const rename = useApiMutation<unknown, string>(
+  // The reload after a save can fail while the page keeps the loaded copy (#532), so that copy takes the saved answer.
+  const queryClient = useQueryClient();
+  const keepSaved = (saved: { mandalart: Mandalart }) =>
+    queryClient.setQueryData(apiKey('/api/mandalarts', String(mandalart.id)), saved);
+  const rename = useApiMutation<{ mandalart: Mandalart }, string>(
     (value) => ({
       path: `/api/mandalarts/${mandalart.id}`,
       method: 'PATCH',
       body: { title: value },
     }),
-    { invalidate: [mandalartsKey] },
+    { invalidate: [mandalartsKey], onSuccess: keepSaved },
   );
-  const saveCells = useApiMutation<unknown, string[][]>(
+  const saveCells = useApiMutation<{ mandalart: Mandalart }, string[][]>(
     (value): ApiRequest => ({
       path: `/api/mandalarts/${mandalart.id}/cells`,
       method: 'PUT',
       body: { cells: value },
     }),
-    { invalidate: [mandalartsKey] },
+    { invalidate: [mandalartsKey], onSuccess: keepSaved },
   );
   const saving = rename.isPending || saveCells.isPending;
 

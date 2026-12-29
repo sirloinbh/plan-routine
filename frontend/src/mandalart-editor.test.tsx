@@ -15,7 +15,7 @@ const reply = (status: number, body: unknown) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(structuredClone(body)) });
 
 // An in-memory copy of the Mandalart API, so a save is read back the way the server would send it.
-function api(seed: Stored[] = [], options: { failSave?: string } = {}) {
+function api(seed: Stored[] = [], options: { failSave?: string; failLoad?: string } = {}) {
   let items = seed.map((item) => ({ ...item, cells: mirrorGrid(item.cells) }));
   let nextId = 50;
   const writes: Write[] = [];
@@ -27,6 +27,7 @@ function api(seed: Stored[] = [], options: { failSave?: string } = {}) {
         ? (JSON.parse(String(init.body)) as Record<string, unknown>)
         : undefined;
       if (method !== 'GET') writes.push({ method, path, body });
+      if (method === 'GET' && options.failLoad) return reply(503, { error: options.failLoad });
       const match = /^\/api\/mandalarts(?:\/(\d+))?(\/cells)?$/.exec(path);
       const id = match?.[1] ? Number(match[1]) : undefined;
       const found = items.find((item) => item.id === id);
@@ -185,6 +186,38 @@ test('a refused save keeps what was typed and shows the server message', async (
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('alert')).toHaveTextContent('A cell must be 100 characters or fewer');
   expect(field('Main goal')).toHaveValue('Be very healthy');
+});
+
+// What React Query listens to when the user comes back to the tab.
+const returnToTab = () => fireEvent(document, new Event('visibilitychange', { bubbles: true }));
+
+test('a failed background reload keeps the editor and the typed text (#532)', async () => {
+  const options: Parameters<typeof api>[1] = {};
+  api([health()], options);
+  screens('/mandalarts/5');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  type('Main goal', 'Be very healthy');
+  options.failLoad = 'The server is restarting';
+  returnToTab();
+  expect(await findLive('alert')).toHaveTextContent('The server is restarting');
+  expect(field('Main goal')).toHaveValue('Be very healthy');
+  // A save whose reload fails too shows the saved grid, not the copy from before it.
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved the Mandalart')).toBeInTheDocument();
+  expect(screen.getByLabelText('Main goal: Be very healthy')).toBeInTheDocument();
+});
+
+test('a failed background reload of the list keeps the New Mandalart dialog open (#532)', async () => {
+  const options: Parameters<typeof api>[1] = {};
+  api([health()], options);
+  screens('/mandalarts');
+  fireEvent.click(await screen.findByRole('button', { name: 'New Mandalart' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New Mandalart' });
+  type('Title', 'Work', within(dialog));
+  options.failLoad = 'The server is restarting';
+  returnToTab();
+  expect(await screen.findByText('The server is restarting')).toBeInTheDocument();
+  expect(field('Title', within(dialog))).toHaveValue('Work');
 });
 
 test('cancelling asks before dropping typed input, and a link inside the app asks too', async () => {
