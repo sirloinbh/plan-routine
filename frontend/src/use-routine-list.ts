@@ -83,6 +83,8 @@ export function useRoutineList(cadence: string) {
   const routines = routinesQuery.data?.routines ?? (routinesQuery.isError ? [] : null);
   const projects = projectsQuery.data?.projects ?? [];
   const loadFailed = routinesQuery.isError;
+  // False while there is nothing to show: a failed first load is not an empty list (#538).
+  const loaded = routinesQuery.data !== undefined;
   const loadNotice: RoutineNotice = routinesQuery.error
     ? { kind: 'alert', text: errorText(routinesQuery.error) }
     : projectsQuery.error
@@ -361,6 +363,7 @@ export function useRoutineList(cadence: string) {
     startAmountEditing,
     saveAmount,
     loadFailed,
+    loaded,
     refresh,
     drafts,
     schedules,

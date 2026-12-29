@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Badge } from './components/ui/badge';
@@ -144,7 +145,16 @@ function HorizonPlans({
 }
 
 export function Plans() {
-  const [selected, setSelected] = useState<PlanHorizon>('week');
+  const { search, key } = useLocation();
+  const asked = new URLSearchParams(search).get('horizon');
+  const linked = horizons.find((item) => item.value === asked)?.value;
+  // ?horizon=year opens that tab at every visit, also from a search on this page (#541). A tab chosen here is not
+  // written to the address: a saved plan changes the tab while the form's leave guard still owns the history entry.
+  return <PlansFrom key={linked ? key : 'week'} start={linked ?? 'week'} />;
+}
+
+function PlansFrom({ start }: { start: PlanHorizon }) {
+  const [selected, setSelected] = useState<PlanHorizon>(start);
   const [form, setForm] = useState<PlanFormTarget | null>(null);
   // The start of the period the open tab shows, so a new plan lands in what the owner is looking at.
   const [periodStart, setPeriodStart] = useState<string | undefined>(undefined);
