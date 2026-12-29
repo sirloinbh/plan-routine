@@ -6,6 +6,7 @@ import { ScoreField } from './components/score-field/score-field';
 import { StickyActionBar } from './components/scroll-aids/sticky-action-bar';
 import { Button } from './components/ui/button';
 import { Card, CardContent } from './components/ui/card';
+import { addDays } from './components/ui/date-fields';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { DiaryChecks, type DiaryRoutine } from './diary-checks';
@@ -25,6 +26,7 @@ import { RequestError } from './lib/api';
 import { formatDate } from './lib/format';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
+import { useReloadWhenCurrent } from './use-date-change';
 
 type DiaryEntry = {
   date: string;
@@ -106,6 +108,8 @@ export function Diary() {
   );
   const { data: loaded, dataUpdatedAt, error: loadError, errorUpdatedAt } = diaryQuery;
   const settled = !diaryQuery.isFetching;
+  // A page left open past midnight asks again, like the checklist (#537).
+  useReloadWhenCurrent(diaryQuery, '/api/diary');
 
   useEffect(() => {
     if (!loading || !settled) return;
@@ -169,6 +173,23 @@ export function Diary() {
   useEffect(() => {
     if (dirty) setJustSaved(false);
   }, [dirty]);
+
+  // The date changed while the page was open (#537). With nothing unsaved, a page that follows today opens the new day.
+  // Text being written stays, and stays with the day it was written for: that day is then an earlier one, so the
+  // heading and the date buttons follow, and the page no longer follows today.
+  useEffect(() => {
+    if (loading || !settled || !data || !loaded || loaded.today <= data.today) return;
+    if (date === null && !dirty && !saving) {
+      loadStartedAt.current = dataUpdatedAt;
+      setLoading(true);
+      setJustSaved(false);
+      setInvalidField(null);
+      clear();
+      return;
+    }
+    setDate(data.date);
+    setData({ ...data, today: loaded.today, nextDate: addDays(data.date, 1) });
+  }, [loading, settled, data, loaded, dataUpdatedAt, date, dirty, saving, clear]);
 
   const setScore = (field: 'mood' | 'energy') => (value: number | null) => {
     setConfirmingDiscard(false);

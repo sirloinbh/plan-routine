@@ -28,6 +28,8 @@ const refused = (path: string, message: string) => ({
 });
 
 function diaryApi(seed: Entry[] = []) {
+  // The server's date; `setToday` moves it on.
+  let serverDay = today;
   const entries = new Map(seed.map((entry) => [entry.date, entry]));
   const writes: { path: string; body: Record<string, string | number | null> }[] = [];
   let failNextLoad = false;
@@ -67,16 +69,16 @@ function diaryApi(seed: Entry[] = []) {
           failNextLoad = false;
           return reply(500, { error: 'A server error occurred' });
         }
-        const date = new URL(url, 'http://localhost').searchParams.get('date') ?? today;
+        const date = new URL(url, 'http://localhost').searchParams.get('date') ?? serverDay;
         if (date < '2000-01-01')
           return reply(400, {
             error: 'Diary entries can only be written from 2000-01-01 on',
           });
         const response = reply(200, {
           date,
-          today,
+          today: serverDay,
           previousDate: shift(date, -1),
-          nextDate: date < today ? shift(date, 1) : null,
+          nextDate: date < serverDay ? shift(date, 1) : null,
           progress,
           routines,
           entry: entries.get(date) ?? null,
@@ -132,6 +134,7 @@ function diaryApi(seed: Entry[] = []) {
   );
   return {
     writes,
+    setToday: (date: string) => (serverDay = date),
     failNextLoad: () => (failNextLoad = true),
     failNextSave: () => (failNextSave = true),
     setRoutines: (value: typeof routines) => (routines = value),
@@ -1164,5 +1167,71 @@ describe('keyboard focus', () => {
     fireEvent.click(retry);
     await field('Looking back on the day');
     expect(screen.getByRole('region', { name: 'Diary' })).toHaveFocus();
+  });
+});
+
+describe('the date changes while the page is open (#537)', () => {
+  const tomorrow = '2026-10-23';
+  // The page is shown again after midnight.
+  const showAgain = async () => {
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush();
+    await flush();
+  };
+  const body = () => screen.getByLabelText('Looking back on the day');
+
+  test('with nothing unsaved the page opens the new day', async () => {
+    const api = diaryApi([
+      { date: today, body: 'Yesterday', goodNote: null, regretNote: null, tomorrowNote: null },
+    ]);
+    render(<Diary />);
+    await flush();
+    expect(body()).toHaveValue('Yesterday');
+    api.setToday(tomorrow);
+    await showAgain();
+    expect(screen.getByRole('heading', { name: 'Today (Oct 23, 2026)' })).toBeVisible();
+    expect(body()).toHaveValue('');
+    fireEvent.change(body(), { target: { value: 'New day' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await flush();
+    expect(must(api.writes[0]).path).toBe(`/api/diary/${tomorrow}`);
+  });
+
+  test('unsaved text stays with its day, and the page offers the way to today', async () => {
+    const api = diaryApi();
+    render(<Diary />);
+    await flush();
+    fireEvent.change(body(), { target: { value: 'Late thoughts' } });
+    api.setToday(tomorrow);
+    await showAgain();
+    expect(body()).toHaveValue('Late thoughts');
+    expect(screen.queryByRole('heading', { name: /^Today/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Oct 22, 2026/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
+    // It is still saved to the day it was written for.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await flush();
+    expect(must(api.writes[0]).path).toBe(`/api/diary/${today}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to today' }));
+    await flush();
+    expect(screen.getByRole('heading', { name: 'Today (Oct 23, 2026)' })).toBeVisible();
+    expect(body()).toHaveValue('');
+  });
+
+  test('an earlier day that is open stays open, with the buttons of the new date', async () => {
+    const api = diaryApi();
+    render(<Diary />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await flush();
+    api.setToday(tomorrow);
+    await showAgain();
+    expect(screen.getByRole('heading', { name: /Oct 21, 2026/ })).toBeVisible();
+    // Oct 22 is no longer today, so it is opened by its date.
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    await flush();
+    expect(screen.getByRole('heading', { name: /^(?!Today).*Oct 22, 2026/ })).toBeVisible();
   });
 });
