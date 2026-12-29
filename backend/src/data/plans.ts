@@ -19,10 +19,16 @@ export type PlanRow = {
   status: string;
 };
 
+// The plans of one period. Decades overlap, one starting every January 1, so a decade plan is listed in each of its ten
+// years, not only in its first (#528); `periodStart` is then January 1 of the year asked for.
 export async function listPlans(db: Db, horizon: PlanHorizon, periodStart: string) {
+  const inPeriod =
+    horizon === 'decade'
+      ? `period_start <= $2::date AND period_start > $2::date - interval '10 years'`
+      : 'period_start = $2';
   const { rows } = await db.query<PlanRow>(
-    `SELECT ${planColumns} FROM plans WHERE horizon = $1 AND period_start = $2
-     ORDER BY sort_order, id`,
+    `SELECT ${planColumns} FROM plans WHERE horizon = $1 AND ${inPeriod}
+     ORDER BY period_start, sort_order, id`,
     [horizon, periodStart],
   );
   return rows;

@@ -96,9 +96,28 @@ test(
               [week.id, secondWeek.id],
             );
             assert.equal(has(await list('decade', '2030-03-03'), decade.id), true);
-            // A decade starts on January 1 of the year given, so another year is another decade.
-            assert.equal(has(await list('decade', '2031-03-03'), decade.id), false);
+            // A decade plan is listed in each of its ten years, and neither before nor after them (#528).
+            assert.equal(has(await list('decade', '2031-03-03'), decade.id), true);
+            assert.equal(has(await list('decade', '2039-12-31'), decade.id), true);
+            assert.equal(has(await list('decade', '2040-01-01'), decade.id), false);
+            assert.equal(has(await list('decade', '2029-12-31'), decade.id), false);
             assert.equal(has(await list('decade'), decade.id), false);
+            // Plans of an earlier decade start come first, and one can still be finished in a later year.
+            const thisDecade = await add({ horizon: 'decade', title: 'From 2026' });
+            assert.equal(thisDecade.periodStart, '2026-01-01');
+            assert.deepEqual(
+              (await list('decade', '2035-06-01')).plans
+                .filter((row) => created.includes(row.id))
+                .map((row) => row.id),
+              [thisDecade.id, decade.id],
+            );
+            const finished = await call(`/api/plans/${thisDecade.id}`, {
+              method: 'PATCH',
+              body: { status: 'done', periodStart: '2026-01-01' },
+            });
+            assert.equal(finished.status, 200);
+            assert.equal(has(await list('decade', '2027-01-01'), thisDecade.id), true);
+            assert.equal(has(await list('decade', '2036-01-01'), thisDecade.id), false);
 
             // Moving a plan to another period puts it at the end there.
             const moved = await call(`/api/plans/${week.id}`, {
