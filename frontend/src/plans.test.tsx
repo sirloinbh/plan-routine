@@ -1,4 +1,5 @@
 import { configure, fireEvent, screen, within } from '@testing-library/react';
+import { Link } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { Plans } from './plans';
@@ -119,6 +120,28 @@ test('an empty tab shows its own empty state', async () => {
   expect(await screen.findByText('No plans for this week yet')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('radio', { name: 'Next 10 years' }));
   expect(await screen.findByText('No plans for the next 10 years yet')).toBeInTheDocument();
+});
+
+test('?horizon= opens that tab, also while the page is open (#541)', async () => {
+  plansApi([plan(1, 'week', 'Week plan'), plan(2, 'year', 'Year plan')]);
+  render(
+    <>
+      <Link to="/plans?horizon=year">Year result</Link>
+      <Plans />
+    </>,
+    '/plans?horizon=century',
+  );
+  // An unknown horizon is the plain page.
+  expect(await screen.findByText('Week plan')).toBeInTheDocument();
+  const open = async () => {
+    fireEvent.click(screen.getByRole('link', { name: 'Year result' }));
+    expect(await screen.findByText('Year plan')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'This year' })).toBeChecked();
+  };
+  await open();
+  fireEvent.click(screen.getByRole('radio', { name: 'This week' }));
+  expect(await screen.findByText('Week plan')).toBeInTheDocument();
+  await open();
 });
 
 test('shows a loading region first', () => {
