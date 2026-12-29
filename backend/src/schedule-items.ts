@@ -9,6 +9,7 @@ import {
   periodFor,
   weekdayOf,
 } from './periods.js';
+import { checkLookup, type StatsCheck } from './routine-stats.js';
 
 // The `schedule_items` tool (project-standards#1721, docs/ai-tools.md): the routines due in a date range for the
 // personal assistant in home. A daily routine is one item per day it runs; a weekly, 4-week or 12-week routine is one
@@ -66,16 +67,18 @@ function titleOf(r: RoutineRow) {
 }
 
 /**
- * Expands the routines over the range. `checked` and `skipped` hold `<routine id>:<period start>` keys. The result is
- * in date order, routines in the given order within a day, at most 200 items.
+ * Expands the routines over the range. `checks` holds the stored checks, `skipped` `<routine id>:<period start>` keys.
+ * A times-per-week routine has one check per day and is done once its week holds enough of them, as everywhere in the
+ * app (#530). The result is in date order, routines in the given order within a day, at most 200 items.
  */
 export function expandRoutines(
   routines: RoutineRow[],
   range: { from: string; to: string },
   anchor: string,
-  marks: { checked: Set<string>; skipped: Set<string> },
+  marks: { checks: StatsCheck[]; skipped: Set<string> },
 ): ScheduleItem[] {
   const items: ScheduleItem[] = [];
+  const isChecked = checkLookup(marks.checks);
   for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
     for (const r of routines) {
       const period = periodFor(r.cadence, date, anchor);
@@ -91,7 +94,7 @@ export function expandRoutines(
         start: date,
         minutes: null,
         fixed: false,
-        status: marks.checked.has(key) ? 'done' : marks.skipped.has(key) ? 'skipped' : 'planned',
+        status: isChecked(r, period) ? 'done' : marks.skipped.has(key) ? 'skipped' : 'planned',
         path: '/routines',
       });
       if (items.length === maxItems) return items;
@@ -111,17 +114,19 @@ export async function scheduleItems(db: Db, range: { from: string; to: string })
     `SELECT id::int AS id, name, cadence, category, weekdays, times_per_week AS "timesPerWeek"
      FROM routines WHERE archived_at IS NULL ORDER BY cadence, sort_order, id`,
   );
-  // A 12-week period that started before the range still counts its check.
-  const earliest = addDays(range.from, -83);
-  const marks = await db.query<{ key: string; skipped: boolean }>(
-    `SELECT routine_id || ':' || period_start::text AS key, false AS skipped
+  // A 12-week period that started before the range still counts its check, and a week that ends after the range still
+  // counts the checks of its last days.
+  const marks = await db.query<{ routineId: number; periodStart: string; skipped: boolean }>(
+    `SELECT routine_id::int AS "routineId", period_start::text AS "periodStart", false AS skipped
        FROM routine_checks WHERE period_start BETWEEN $1::date AND $2::date
      UNION ALL
-     SELECT routine_id || ':' || period_start::text, true
+     SELECT routine_id::int, period_start::text, true
        FROM routine_skips WHERE period_start BETWEEN $1::date AND $2::date`,
-    [earliest, range.to],
+    [addDays(range.from, -83), addDays(range.to, 6)],
   );
-  const checked = new Set(marks.rows.filter((m) => !m.skipped).map((m) => m.key));
-  const skipped = new Set(marks.rows.filter((m) => m.skipped).map((m) => m.key));
-  return { items: expandRoutines(routines.rows, range, anchor, { checked, skipped }) };
+  const checks = marks.rows.filter((m) => !m.skipped);
+  const skipped = new Set(
+    marks.rows.filter((m) => m.skipped).map((m) => `${m.routineId}:${m.periodStart}`),
+  );
+  return { items: expandRoutines(routines.rows, range, anchor, { checks, skipped }) };
 }
