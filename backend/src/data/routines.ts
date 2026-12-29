@@ -27,6 +27,17 @@ export async function listRoutines(db: Db, cadence?: string, limit?: number) {
   return rows;
 }
 
+// Archived routines of one cadence or of all, the last archived first (#543).
+export async function listArchivedRoutines(db: Db, cadence?: string) {
+  const { rows } = await db.query(
+    `SELECT ${routineColumns} FROM routines
+     WHERE archived_at IS NOT NULL AND ($1::text IS NULL OR cadence = $1)
+     ORDER BY archived_at DESC, routines.id DESC`,
+    [cadence ?? null],
+  );
+  return rows;
+}
+
 export type NewRoutine = {
   name: string;
   cadence: string;

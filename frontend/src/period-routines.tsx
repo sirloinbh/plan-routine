@@ -1,3 +1,4 @@
+import { ArchivedRoutines } from './archived-routines';
 import { Checklist, type ChecklistItem, ChecklistPending } from './checklist';
 import { LoadingRegion, RetryButton } from './components/load-state/load-state';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -102,6 +103,7 @@ export function PeriodRoutines({
             addLabel={`Add a ${name} routine`}
             addedTo={`the ${name} list`}
           />
+          <ArchivedRoutines list={list} />
         </CardContent>
       </Card>
     </div>

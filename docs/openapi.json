@@ -2351,7 +2351,7 @@
     },
     "/api/routines": {
       "get": {
-        "summary": "List active routines, optionally of one cadence",
+        "summary": "List active routines, or with archived=true the archived ones (last archived first), optionally of one cadence",
         "parameters": [
           {
             "name": "cadence",
@@ -2364,6 +2364,18 @@
                 "weekly",
                 "four_week",
                 "twelve_week"
+              ]
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
               ]
             }
           }

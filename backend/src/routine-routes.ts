@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import {
   archiveRoutine,
   insertRoutine,
+  listArchivedRoutines,
   listRoutines,
   lockRoutine,
   lockRoutineSchedule,
@@ -39,7 +40,10 @@ import { inTransaction } from './transaction.js';
 export { listRoutines, routineColumns, routineNotFound };
 export type { Db } from './data/routines.js';
 
-export const listQuery = z.object({ cadence: routineCadence.optional() });
+export const listQuery = z.object({
+  cadence: routineCadence.optional(),
+  archived: z.enum(['true', 'false'], { error: 'archived must be true or false' }).optional(),
+});
 export const routineId = pathId('Invalid routine ID');
 
 const idParam = z.object({ id: routineId });
@@ -98,8 +102,9 @@ export function routineRoutes(pool: Pool, today: () => string) {
   const router = Router();
 
   router.get('/', async (req, res) => {
-    const { cadence } = listQuery.parse(req.query);
-    res.json({ routines: await listRoutines(pool, cadence) });
+    const { cadence, archived } = listQuery.parse(req.query);
+    const list = archived === 'true' ? listArchivedRoutines : listRoutines;
+    res.json({ routines: await list(pool, cadence) });
   });
 
   router.post('/', async (req, res) => {

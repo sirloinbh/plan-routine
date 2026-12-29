@@ -37,7 +37,8 @@ function routineApi(seed: Seed[] = []) {
       const method = init?.method ?? 'GET';
       const path = new URL(url, 'http://localhost').pathname;
       if (method === 'GET') {
-        if (path === '/api/routines') return reply(200, { routines });
+        if (path === '/api/routines')
+          return reply(200, { routines: url.includes('archived=true') ? archived : routines });
         if (path === '/api/project-links') return reply(200, { projects: [] });
         // The weekly page also loads its checklist; an empty one is enough here.
         if (path === '/api/checklist')
@@ -71,7 +72,7 @@ function routineApi(seed: Seed[] = []) {
       }
       if (path.endsWith('/restore')) {
         const back = archived.find((r) => r.id === id);
-        if (!back) return notFound();
+        if (!back || back.name === 'Restore fails') return notFound();
         archived = archived.filter((r) => r !== back);
         back.sortOrder = Math.max(0, ...routines.map((r) => r.sortOrder)) + 1;
         routines = [...routines, back];
@@ -417,6 +418,36 @@ test('on a touch screen a row swipes open to Archive instead of showing a button
   fireEvent.click(button('Archive Wake at 6'));
   await waitFor(() => expect(screen.queryByText('Wake at 6')).not.toBeInTheDocument());
   expect(api.writes.at(-1)?.path).toBe('/api/routines/1/archive');
+});
+
+test('an archived routine can be restored from its section without the toast (#543)', async () => {
+  const api = routineApi([...twoRoutines, { id: 3, name: 'Restore fails', category: 'wake' }]);
+  render(<DailyRoutines />);
+  await screen.findByText('Wake at 6');
+  const gets = () =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('archived'));
+  // Nothing is asked for while the section is closed.
+  expect(gets()).toHaveLength(0);
+  const section = screen.getByText('Archived routines').closest('details')!;
+  section.open = true;
+  fireEvent(section, new Event('toggle'));
+  expect(await within(section).findByText('No archived routines')).toBeInTheDocument();
+
+  fireEvent.click(button('Archive Wake at 6'));
+  expect(await within(section).findByText('Wake at 6')).toBeInTheDocument();
+  const restore = button('Restore Wake at 6');
+  restore.focus();
+  fireEvent.click(restore);
+  expect(await within(section).findByText('No archived routines')).toBeInTheDocument();
+  expect(names('Wake-up')).toContain('Wake at 6');
+  expect(api.writes.at(-1)?.path).toBe('/api/routines/1/restore');
+  await waitFor(() => expect(button('Rename Wake at 6')).toHaveFocus());
+
+  // A refused restore says why and keeps the row.
+  fireEvent.click(button('Archive Restore fails'));
+  fireEvent.click(await within(section).findByRole('button', { name: 'Restore Restore fails' }));
+  expect(await findLive('alert')).toHaveTextContent('Routine not found');
+  expect(within(section).getByText('Restore fails')).toBeInTheDocument();
 });
 
 test('an archive that fails stays on its own row', async () => {

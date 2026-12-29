@@ -304,7 +304,8 @@ export const operations: Record<string, Operation> = {
   },
 
   'GET /api/routines': {
-    summary: 'List active routines, optionally of one cadence',
+    summary:
+      'List active routines, or with archived=true the archived ones (last archived first), optionally of one cadence',
     query: routineListQuery,
     status: [200, 400],
   },
