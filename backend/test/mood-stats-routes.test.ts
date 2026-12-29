@@ -4,8 +4,10 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { buildMoodWeeks, moodWeeks } from '../src/mood-stats-routes.js';
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 // 2026-10-22 is a Thursday; its week runs Sunday 2026-10-18 to Saturday 2026-10-24, as on the stats page.
 const today = '2026-10-22';
@@ -74,6 +76,7 @@ test('the route reads the days and the scores of the last 12 weeks', async () =>
     async (call) => {
       const { status, data } = await call('/api/mood-stats');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/mood-stats', { status, data });
       assert.equal(data['today'], today);
       const weeks = data['weeks'] as { mood: number | null; checked: number }[];
       assert.equal(weeks.length, moodWeeks);

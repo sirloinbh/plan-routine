@@ -3,9 +3,11 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { allowedUrl } from '../src/project-link-routes.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 test.describe('allowed addresses', () => {
   for (const url of [
@@ -84,6 +86,7 @@ test('a project is stored with its name trimmed and its address normalised', asy
       body: { name: ' Budget ', url: ' https://EXAMPLE.com ' },
     });
     assert.equal(status, 201);
+    expectResponse(operations, 'POST /api/project-links', { status, data });
     assert.deepEqual(data['project'], stored);
   });
   assert.deepEqual(must(queries[0]).params, ['Budget', 'https://example.com/']);

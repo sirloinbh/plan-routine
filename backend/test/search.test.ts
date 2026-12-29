@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { wordPatterns } from '../src/search-routes.js';
 import { withApi } from './helpers.js';
+import { expectResponse } from './standard/response.js';
 
 // #375: the search endpoint refuses a bad query before any database use, escapes the words, and maps the rows.
 function untouchedPool() {
@@ -62,6 +64,7 @@ test('the search asks for the word patterns and answers { results } of content r
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/search?q=%20Morning%20walk%20');
     assert.equal(status, 200);
+    expectResponse(operations, 'GET /api/search', { status, data });
     assert.deepEqual(asked[0]?.params, [['%Morning%', '%walk%']]);
     assert.match(asked[0]?.text ?? '', /LIMIT 20/);
     assert.deepEqual(data['results'], [

@@ -6,7 +6,9 @@ import { createAuthMiddleware } from '@sirloinbh/auth-client';
 import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { operations } from '../src/openapi.js';
 import { listenLocally } from './standard/api.js';
+import { expectResponse } from './standard/response.js';
 
 // #1600: the account center's summary. A fake auth service and a fake pool record what is asked; the database's own
 // isolation (row-level security) is tested in user-scope.integration.test.ts.
@@ -63,6 +65,9 @@ test('the summary needs a session and counts only the caller’s rows, never the
       lastActivityAt: string | null;
       tables: { table: string; count: number }[];
     };
+    expectResponse(operations, 'GET /api/me/summary', { status: response.status, data: body });
+    const me = await fetch(`${base}/me`, cookie('a'));
+    expectResponse(operations, 'GET /api/me', { status: me.status, data: await me.json() });
     assert.equal(body.app, 'plan-routine');
     assert.deepEqual(
       body.tables.map((row) => row.table),

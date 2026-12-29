@@ -40,26 +40,35 @@ export const operations: Record<string, Operation> = {
   'GET /api/health': {
     summary: 'Check the server and database connection',
     status: [200, 500],
+    response: ['Health', schemas.healthAnswer],
     public: true,
   },
-  'GET /api/me': { summary: 'Get the signed-in user', status: [200, 401, 503] },
+  'GET /api/me': {
+    summary: 'Get the signed-in user',
+    status: [200, 401, 503],
+    response: ['Me', schemas.meAnswer],
+  },
   'GET /api/me/summary': {
     summary: 'Count the signed-in user’s records for the account center',
     status: [200, 401, 503],
+    response: ['MySummary', schemas.mySummaryAnswer],
   },
   'GET /api/settings': {
     summary:
       "Read the signed-in user's time zone, weight unit and currency (saved: false until they save)",
     status: [200],
+    response: ['UserSettings', schemas.settingsAnswer],
   },
   'PUT /api/settings': {
     summary: "Save the signed-in user's time zone, weight unit and currency",
     status: [200, 400],
+    response: ['UserSettings', schemas.settingsAnswer],
   },
   'GET /api/periods': {
     summary: 'Get the daily, weekly, four-week and twelve-week periods that hold a date',
     query: periodsQuery,
     status: [200, 400],
+    response: ['Periods', schemas.periodsAnswer],
   },
 
   'GET /api/checklist': {
@@ -106,12 +115,14 @@ export const operations: Record<string, Operation> = {
       'Get the diary entry of a day (or null) with the daily routines of that day and whether each was checked',
     query: diaryQuery,
     status: [200, 400],
+    response: ['DiaryDay', schemas.diaryDayAnswer],
   },
   'PUT /api/diary/:date': {
     params: { date: z.iso.date() },
     summary: 'Write the diary entry of a day, replacing the existing one; no future dates',
     body: ['DiaryEntry', diaryInput],
     status: [200, 400],
+    response: ['SavedDiaryEntry', schemas.diaryEntryAnswer],
   },
 
   'GET /api/goals': {
@@ -154,31 +165,37 @@ export const operations: Record<string, Operation> = {
   'GET /api/mandalarts': {
     summary: 'List Mandalarts with the number of filled cells, newest change first',
     status: [200],
+    response: ['MandalartList', schemas.mandalartsAnswer],
   },
   'POST /api/mandalarts': {
     summary: 'Create a Mandalart with a title and 81 empty cells',
     body: ['MandalartTitle', mandalartTitleInput],
     status: [201, 400],
+    response: ['Mandalart', schemas.mandalartAnswer],
   },
   'GET /api/mandalarts/:id': {
     summary:
       'Get a Mandalart with its full 9x9 grid: cells[block][position], block 4 position 4 is the main goal, block 4 holds the 8 sub-goals and the centre of each outer block repeats its sub-goal',
     status: [200, 400, 404],
+    response: ['Mandalart', schemas.mandalartAnswer],
   },
   'PATCH /api/mandalarts/:id': {
     summary: 'Rename a Mandalart',
     body: ['MandalartTitle', mandalartTitleInput],
     status: [200, 400, 404],
+    response: ['Mandalart', schemas.mandalartAnswer],
   },
   'PUT /api/mandalarts/:id/cells': {
     summary:
       'Replace the text of all 81 cells at once (empty text clears a cell); the server copies each sub-goal into the centre of its block',
     body: ['MandalartCells', mandalartCellsInput],
     status: [200, 400, 404],
+    response: ['Mandalart', schemas.mandalartAnswer],
   },
   'DELETE /api/mandalarts/:id': {
     summary: 'Delete a Mandalart and its cells',
     status: [200, 400, 404],
+    response: ['Deleted', schemas.deletedAnswer],
   },
 
   'GET /api/search': {
@@ -186,6 +203,7 @@ export const operations: Record<string, Operation> = {
       'Search diary entries, plans (12-week goals included), mandalarts and routines for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
     query: searchQuery,
     status: [200, 400],
+    response: ['SearchResults', schemas.searchAnswer],
   },
   'GET /api/plans': {
     summary:
@@ -213,53 +231,66 @@ export const operations: Record<string, Operation> = {
     response: ['Deleted', schemas.deletedAnswer],
   },
 
-  'GET /api/project-links': { summary: 'List project links', status: [200] },
+  'GET /api/project-links': {
+    summary: 'List project links',
+    status: [200],
+    response: ['ProjectLinkList', schemas.projectLinksAnswer],
+  },
   'POST /api/project-links': {
     summary: 'Add a project link; the URL is https:// or a private access address',
     body: ['ProjectLink', projectInput],
     status: [201, 400, 409],
+    response: ['SavedProjectLink', schemas.projectLinkAnswer],
   },
   'DELETE /api/project-links/:id': {
     summary: 'Delete a project link; routines linked to it lose the link',
     status: [200, 400, 404],
+    response: ['Deleted', schemas.deletedAnswer],
   },
 
   'GET /api/push/public-key': {
     summary:
       'Get the VAPID public key for PushManager.subscribe, or enabled false (publicKey null) while the server has no keys',
     status: [200],
+    response: ['PushPublicKey', schemas.pushKeyAnswer],
   },
   'GET /api/push/settings': {
     summary:
       'Get the evening reminder setting (on or off, time in Asia/Seoul, default off at 21:00), whether the server can send pushes, and how many devices are subscribed',
     status: [200],
+    response: ['ReminderStatus', schemas.reminderAnswer],
   },
   'PUT /api/push/settings': {
     summary: 'Set the evening reminder on or off and its time (HH:MM); sends the whole setting',
     body: ['ReminderSetting', settingsInput],
     status: [200, 400],
+    response: ['ReminderStatus', schemas.reminderAnswer],
   },
   'PUT /api/push/subscription': {
     summary:
       "Subscribe a device: the browser's subscription JSON (endpoint and keys); the same endpoint again refreshes its keys. 409 while the server has no VAPID keys",
     body: ['PushSubscription', subscriptionInput],
     status: [200, 400, 409],
+    response: ['PushSubscriptionState', schemas.subscriptionAnswer],
   },
   'DELETE /api/push/subscription': {
     summary: 'Unsubscribe a device by its endpoint; an unknown endpoint changes nothing',
     body: ['PushUnsubscribe', unsubscribeInput],
     status: [200, 400],
+    response: ['PushSubscriptionState', schemas.subscriptionAnswer],
   },
   'DELETE /api/push/subscriptions': {
     summary:
       'Unsubscribe every device of the signed-in user, or every one but `except`; answers how many were removed',
     body: ['PushUnsubscribeAll', unsubscribeAllInput],
     status: [200, 400],
+    response: ['PushUnsubscribed', schemas.unsubscribedAnswer],
   },
   'POST /api/push/test': {
     summary:
       'Send one test notification to every subscribed device now; answers how many were sent, removed as gone, and failed. 409 while the server has no VAPID keys or no device is subscribed',
     status: [200, 409],
+    response: ['PushTestResult', schemas.pushTestAnswer],
   },
 
   'GET /api/records': {
@@ -279,6 +310,7 @@ export const operations: Record<string, Operation> = {
     summary:
       'Download every table (found at request time; migration bookkeeping and stored create answers left out), with the signed-in user’s rows of the per-user ones, as one versioned JSON file; real data, never cached',
     status: [200],
+    response: ['Export', schemas.exportAnswer],
   },
   'POST /api/export/import': {
     body: ['ExportFile', backupFile],
@@ -286,18 +318,17 @@ export const operations: Record<string, Operation> = {
     summary:
       'Restore a file made by GET /api/export: replaces the signed-in user’s data in one transaction, and every restored row belongs to that user; a file with an unknown version, table or column, or rows the database refuses, changes nothing (400). A file that lacks tables, as an older export does, is refused with their names in `missingTables`; with `keepMissing=true` it is restored and those tables keep their current rows',
     status: [200, 400],
-    response: [
-      'ExportRestored',
-      z.object({ restored: z.record(z.string(), z.number()), kept: z.array(z.string()) }),
-    ],
+    response: ['ExportRestored', schemas.importAnswer],
   },
   'GET /api/export/checks.csv': {
     summary: 'Download the routine checks as UTF-8 CSV, formula-like cells neutralized',
     status: [200],
+    produces: 'text/csv',
   },
   'GET /api/export/diary.csv': {
     summary: 'Download the diary entries and scores as UTF-8 CSV, formula-like cells neutralized',
     status: [200],
+    produces: 'text/csv',
   },
 
   'GET /api/stats': {
@@ -319,6 +350,7 @@ export const operations: Record<string, Operation> = {
     summary:
       'Get the weekly average mood and energy scores of the last 12 weeks next to the daily routine completion of the same weeks',
     status: [200],
+    response: ['MoodStats', schemas.moodStatsAnswer],
   },
   'GET /api/weekly-review': {
     summary:
@@ -341,49 +373,58 @@ export const operations: Record<string, Operation> = {
       'List active routines, or with archived=true the archived ones (last archived first), optionally of one cadence',
     query: routineListQuery,
     status: [200, 400],
+    response: ['RoutineList', schemas.routinesAnswer],
   },
   'POST /api/routines': {
     summary:
       'Add a routine; a daily routine needs a category and other cadences take none. The first routine fixes the first-use date of four- and twelve-week periods',
     body: ['Routine', routineInput],
     status: [201, 400],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   'PATCH /api/routines/:id': {
     summary: 'Rename an active routine',
     body: ['RoutineRename', renameInput],
     status: [200, 400, 404],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   'POST /api/routines/:id/move': {
     summary:
       'Move a routine one place up or down within its group, or to a position in it (counted from 0; past the end means the last place); returns the group',
     body: ['RoutineMove', moveInput],
     status: [200, 400, 404],
+    response: ['RoutineList', schemas.routinesAnswer],
   },
   'PUT /api/routines/:id/schedule': {
     summary:
       "Set the weekdays of a daily routine or the times per week of a weekly one; sends the whole schedule. It applies to the whole history. Switching a weekly routine between once a week and N times a week converts its checks (N to once: one check per week, on the week's first day, with the amounts added up) in one transaction and writes an audit entry",
     body: ['RoutineSchedule', scheduleInput],
     status: [200, 400, 404],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   'PUT /api/routines/:id/amount': {
     summary:
       'Set the unit and target amount of an active routine; sends the whole setting, so repeating it changes nothing. Amounts already recorded keep their numbers and are hidden while there is no unit',
     body: ['RoutineAmount', amountInput],
     status: [200, 400, 404],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   'PUT /api/routines/:id/project-link': {
     summary: 'Link a routine to a project, or clear the link with null',
     body: ['RoutineProjectLink', projectLinkInput],
     status: [200, 400, 404],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   'POST /api/routines/:id/archive': {
     summary: 'Archive a routine: it leaves the lists but its past checks stay',
     status: [200, 400, 404],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   'POST /api/routines/:id/restore': {
     summary:
       'Restore an archived routine (undo of archive): it returns at the end of its group and its past checks count again. 404 when it is missing or not archived',
     status: [200, 400, 404],
+    response: ['SavedRoutine', schemas.routineAnswer],
   },
   // #392: the Level menu routes come with the central module (project-standards#1268).
   ...levelOperations,
