@@ -12,7 +12,9 @@ const routine = (
   ...over,
 });
 
-const none = { checked: new Set<string>(), skipped: new Set<string>() };
+const none = { checks: [], skipped: new Set<string>() };
+const checksOn = (routineId: number, ...dates: string[]) =>
+  dates.map((periodStart) => ({ routineId, periodStart }));
 
 // 2026-12-20 is a Sunday: weeks run Sunday to Saturday.
 test('schedule_items: daily routines on their weekdays, weekly ones once per week', () => {
@@ -23,7 +25,7 @@ test('schedule_items: daily routines on their weekdays, weekly ones once per wee
     ],
     { from: '2026-12-22', to: '2026-12-28' },
     '2026-11-01',
-    { checked: new Set(['1:2026-12-23']), skipped: new Set(['2:2026-12-20']) },
+    { checks: checksOn(1, '2026-12-23'), skipped: new Set(['2:2026-12-20']) },
   );
   assert.deepEqual(
     items.map((i) => [i.id, i.start, i.kind, i.title, i.status]),
@@ -35,6 +37,35 @@ test('schedule_items: daily routines on their weekdays, weekly ones once per wee
     ],
   );
   assert.ok(items.every((i) => i.fixed === false && i.minutes === null && i.path === '/routines'));
+});
+
+test('schedule_items: a times-per-week routine is done once its week holds enough checks (#530)', () => {
+  const statusWith = (...dates: string[]) =>
+    expandRoutines(
+      [routine({ id: 4, name: 'Swim', cadence: 'weekly', timesPerWeek: 3 })],
+      { from: '2026-12-22', to: '2026-12-26' },
+      '2026-11-01',
+      { checks: checksOn(4, ...dates), skipped: new Set() },
+    ).map((i) => i.status);
+  // Monday, Wednesday and Friday, none of them the week's Sunday.
+  assert.deepEqual(statusWith('2026-12-21', '2026-12-23', '2026-12-25'), ['done']);
+  assert.deepEqual(statusWith('2026-12-20'), ['planned']);
+  assert.deepEqual(statusWith('2026-12-21', '2026-12-23'), ['planned']);
+  // Checks of the weeks before and after do not count.
+  assert.deepEqual(statusWith('2026-12-19', '2026-12-21', '2026-12-27'), ['planned']);
+});
+
+test('schedule_items: a once-a-week routine is done by the one check at its week start', () => {
+  const items = expandRoutines(
+    [routine({ id: 5, name: 'Laundry', cadence: 'weekly' })],
+    { from: '2026-12-22', to: '2026-12-28' },
+    '2026-11-01',
+    { checks: checksOn(5, '2026-12-20'), skipped: new Set() },
+  );
+  assert.deepEqual(
+    items.map((i) => i.status),
+    ['done', 'planned'],
+  );
 });
 
 test('schedule_items: a 12-week routine is one item per period, dated in the range', () => {
