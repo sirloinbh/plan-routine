@@ -296,7 +296,7 @@ test('an open window reloads when the date changes, and not before', async () =>
 
 test('a routine with a unit lists its amount totals by week and four-week period', async () => {
   const totals = (list: [string, string, number][]) =>
-    list.map(([start, end, total]) => ({ start, end, total }));
+    list.map(([start, end, total]) => ({ start, end, total, dueDays: 7 }));
   statsApi({
     ...full,
     items: [
@@ -424,7 +424,7 @@ test('a routine row has a sparkline of its last periods that counted (#412)', as
   expect(screen.getByText('Last 2 periods: 1 done')).toBeVisible();
 });
 
-test('a daily routine with a target shows each period against target times its days, in words too (#412)', async () => {
+test('a daily routine with a target shows each period against target times its due days, in words too (#412)', async () => {
   statsApi({
     ...full,
     items: [
@@ -433,8 +433,24 @@ test('a daily routine with a target shows each period against target times its d
         unit: 'pages',
         targetAmount: 20,
         amountTotals: {
-          weeks: [{ start: '2026-10-18', end: '2026-10-24', total: 35.5 }],
-          fourWeeks: [{ start: '2026-10-18', end: '2026-11-14', total: 35.5 }],
+          weeks: [{ start: '2026-10-18', end: '2026-10-24', total: 35.5, dueDays: 7 }],
+          fourWeeks: [{ start: '2026-10-18', end: '2026-11-14', total: 35.5, dueDays: 28 }],
+        },
+      },
+      // Three days a week, all done: its full target, not three sevenths of it (#529).
+      {
+        ...dailyItem,
+        id: 90,
+        name: 'Read',
+        unit: 'pages',
+        targetAmount: 20,
+        amountTotals: {
+          weeks: [
+            { start: '2026-10-18', end: '2026-10-24', total: 60, dueDays: 3 },
+            // Every due day skipped: nothing was asked for.
+            { start: '2026-10-11', end: '2026-10-17', total: 0, dueDays: 0 },
+          ],
+          fourWeeks: [],
         },
       },
       // A weekly routine's target is not per day, so it has totals only.
@@ -444,7 +460,7 @@ test('a daily routine with a target shows each period against target times its d
         unit: 'km',
         targetAmount: 5,
         amountTotals: {
-          weeks: [{ start: '2026-10-18', end: '2026-10-24', total: 5 }],
+          weeks: [{ start: '2026-10-18', end: '2026-10-24', total: 5, dueDays: null }],
           fourWeeks: [],
         },
       },
@@ -457,5 +473,10 @@ test('a daily routine with a target shows each period against target times its d
   expect(screen.getByRole('list', { name: 'Wake at 6 four-week totals' })).toHaveTextContent(
     '35.5 of 560 pages (6%)',
   );
+  const [full100, none] = within(
+    screen.getByRole('list', { name: 'Read weekly totals' }),
+  ).getAllByRole('listitem');
+  expect(full100).toHaveTextContent('60 of 60 pages (100%)');
+  expect(none).not.toHaveTextContent(' of ');
   expect(screen.getByRole('list', { name: 'Clean weekly totals' })).not.toHaveTextContent(' of ');
 });

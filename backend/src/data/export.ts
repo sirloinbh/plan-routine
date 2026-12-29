@@ -1,25 +1,35 @@
 import type { Pool } from 'pg';
 
-import { quote, skippedTables } from './export-import.js';
+import { dbIsolated } from '../user-scope.js';
+import { onlyMine, quote, skippedTables } from './export-import.js';
 
 // Reads for the downloads. Routes name the files and shape the CSV text.
 
 // Every table of the public schema, found at call time so a table added by a later migration is included without a
-// change here. One read-only snapshot, so the tables agree with each other.
+// change here. One read-only snapshot, so the tables agree with each other. On a role that obeys row-level security a
+// table with a user_id gives the signed-in user's rows only (#525).
 export async function readAllTables(pool: Pool) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const names = await client.query<{ name: string }>(
-      `SELECT table_name AS name FROM information_schema.tables
-       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    const isolated = await dbIsolated(client);
+    const names = await client.query<{ name: string; scoped: boolean }>(
+      `SELECT table_name AS name, EXISTS (
+         SELECT 1 FROM information_schema.columns c
+         WHERE c.table_schema = t.table_schema AND c.table_name = t.table_name AND column_name = 'user_id'
+       ) AS scoped
+       FROM information_schema.tables t
+       WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
        ORDER BY table_name`,
     );
     const tables: Record<string, unknown[]> = {};
-    for (const { name } of names.rows) {
+    for (const { name, scoped } of names.rows) {
       if (skippedTables.has(name)) continue;
       // ctid, not a column: a future table whose first column cannot be sorted (json) must not break the backup.
-      tables[name] = (await client.query(`SELECT * FROM ${quote(name)} ORDER BY ctid`)).rows;
+      const mine = onlyMine(scoped, isolated);
+      tables[name] = (
+        await client.query(`SELECT * FROM ${quote(name)} ${mine} ORDER BY ctid`)
+      ).rows;
     }
     await client.query('COMMIT');
     return tables;
