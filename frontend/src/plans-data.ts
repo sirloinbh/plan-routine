@@ -89,7 +89,7 @@ export const isCurrentPeriod = (horizon: PlanHorizon, { start, end }: Period, to
 
 /** A day of the period before (-1) or after (1), or undefined outside the dates the server accepts. */
 export function periodBeside(horizon: PlanHorizon, { start, end }: Period, step: -1 | 1) {
-  // Ten years can start in any year, so they move one year at a time; steps of ten would skip plans.
+  // Ten years can start in any year, so they move one year at a time.
   const date =
     horizon === 'decade'
       ? `${Number(start.slice(0, 4)) + step}-01-01`

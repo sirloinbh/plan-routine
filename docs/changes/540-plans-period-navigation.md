@@ -10,8 +10,8 @@ The Plans page showed only the current period of each horizon. A plan saved for 
 
 ## Changes
 
-- `frontend/src/plans.tsx`: Previous, Current and Next buttons on every tab, sent as `periodStart` to `GET /api/plans`. A period without today is headed "Week", "12 weeks", "Year (52 weeks)" or "10 years". After a save the page shows the period the plan was saved in. The buttons keep the keyboard focus while a period loads.
-- `frontend/src/plans-data.ts`: the day a move asks for. Ten-year periods can start in any year, so they move one year at a time; a step of ten years would skip plans.
+- `frontend/src/plans.tsx`: Previous, Current and Next buttons on every tab, sent as `periodStart` to `GET /api/plans`. A period without today is headed "Week", "12 weeks", "Year (52 weeks)" or "10 years". After a save the page shows the period the plan was saved in, unless the period on screen already lists it: a ten-year plan is in the list of each of its ten years ([#528](https://github.com/sirloinbh/plan-routine/issues/528)). The buttons keep the keyboard focus while a period loads.
+- `frontend/src/plans-data.ts`: the day a move asks for. Ten-year periods can start in any year, so they move one year at a time.
 - `backend/src/data/search.ts`: a plan result also carries `&periodStart=`, and the page opens that period. 12-week plans still open `/twelve-week`.
 
 ## Tests

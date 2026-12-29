@@ -196,7 +196,11 @@ function periodApi(seed: { title: string; start: string; horizon?: string }[]) {
       return answer({
         horizon,
         period,
-        plans: rows.filter((r) => r.horizon === horizon && r.periodStart === period.start),
+        // A ten-year plan is listed in each of its ten years (#528).
+        plans: rows.filter(
+          (r) =>
+            r.horizon === horizon && r.periodStart <= period.start && period.start <= r.periodEnd,
+        ),
       });
     }),
   );
@@ -255,6 +259,20 @@ test('a plan saved for next week is on screen right after saving (#540)', async 
   expect(await screen.findByText('Ahead')).toBeInTheDocument();
   const range = `${formatDate(nextWeek)} to ${formatDate(addDays(nextWeek, 6))}`;
   expect(screen.getAllByText(range)).toHaveLength(2);
+});
+
+test('editing a ten-year plan of an earlier year keeps the page on this year (#540)', async () => {
+  const year = Number(serviceToday().slice(0, 4));
+  periodApi([{ title: 'Own a home', start: `${year - 3}-01-01`, horizon: 'decade' }]);
+  render(<Plans />, '/plans?horizon=decade');
+  await screen.findByText('Own a home');
+  press('Edit Own a home');
+  const dialog = await screen.findByRole('dialog', { name: 'Edit plan' });
+  fireEvent.change(within(dialog).getByLabelText('Status'), { target: { value: 'done' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(await screen.findByText('Done')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'The next 10 years' })).toBeInTheDocument();
 });
 
 test('?periodStart= opens the period of a search result; a wrong date is ignored (#540)', async () => {

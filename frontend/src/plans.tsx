@@ -269,9 +269,14 @@ function PlansFrom({ start, startDate }: { start: PlanHorizon; startDate: string
           onClose={() => setForm(null)}
           onSaved={(plan, added) => {
             setForm(null);
-            // The plan shows on its own tab and period; the lists reload through the invalidation.
-            if (plan.horizon !== selected || plan.periodStart !== periodStart)
-              setDate(plan.periodStart);
+            // The plan shows on its own tab and period; the lists reload through the invalidation. A period on screen
+            // that lists the plan stays: a ten-year plan is in the list of each of its ten years (#528).
+            const listed =
+              plan.horizon === selected &&
+              periodStart !== undefined &&
+              plan.periodStart <= periodStart &&
+              periodStart <= plan.periodEnd;
+            if (!listed) setDate(plan.periodStart);
             setSelected(plan.horizon);
             status(added ? `Added "${plan.title}"` : `Saved "${plan.title}"`);
           }}
