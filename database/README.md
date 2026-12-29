@@ -28,13 +28,19 @@ Rules: write every migration so it is safe to run again. A parallel branch reser
 
 The DB integration tests (`backend/test/db-*.integration.test.ts` and `ai-tools.integration.test.ts`) run only when `TEST_DATABASE_URL` is set; without it they are skipped, and a skipped test is not a pass. They write to the database and clean up, so give them their own role and database, never the app's `plan` database and never another project's database. The shell default of `TEST_DATABASE_URL` may point at another project, so set it for each command.
 
-Create the role and database once in the compose db container (it runs as the `plan` superuser; the port is bound to 127.0.0.1 only, and the password is a local test value, not a secret):
+Create the role and database once in the compose db container (it needs a filled-in `.env`; it runs as the `plan` superuser; the port is bound to 127.0.0.1 only, and the password is a local test value, not a secret):
 
 ```powershell
 docker compose up -d db
-docker compose exec -T db psql -U plan -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE plan_test LOGIN PASSWORD 'plan_test'" -c "CREATE DATABASE plan_test OWNER plan_test"
+docker compose exec -T db psql -U plan -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE plan_test LOGIN SUPERUSER PASSWORD 'plan_test'" -c "CREATE DATABASE plan_test OWNER plan_test"
 $env:DATABASE_URL = "postgres://plan_test:plan_test@127.0.0.1:15407/plan_test"; npm run db:migrate   # apply every migration; repeat after each new migration
 $env:TEST_DATABASE_URL = "postgres://plan_test:plan_test@127.0.0.1:15407/plan_test"; npm test -w backend
+```
+
+The role is a superuser, as the role of the CI database is, for two reasons. Migration 019 forces row-level security on every table of user data, and the tests write rows directly without naming a user, which only a role that skips row-level security may do. The isolation tests also create and drop a role and databases of their own. A superuser can reach every database of its cluster, so create it only in this local container, never on the server. If you made `plan_test` before with `LOGIN` only, change it once:
+
+```powershell
+docker compose exec -T db psql -U plan -d postgres -v ON_ERROR_STOP=1 -c "ALTER ROLE plan_test SUPERUSER"
 ```
 
 On bash or zsh use `DATABASE_URL=... npm run db:migrate` and `TEST_DATABASE_URL=... npm test -w backend` on one line each. A full backend run takes about 15 seconds and should report 0 skipped.

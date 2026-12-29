@@ -2351,7 +2351,7 @@
     },
     "/api/routines": {
       "get": {
-        "summary": "List active routines, optionally of one cadence",
+        "summary": "List active routines, or with archived=true the archived ones (last archived first), optionally of one cadence",
         "parameters": [
           {
             "name": "cadence",
@@ -2364,6 +2364,18 @@
                 "weekly",
                 "four_week",
                 "twelve_week"
+              ]
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
               ]
             }
           }
@@ -2587,6 +2599,43 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "401": {
+            "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/day-streak": {
+      "get": {
+        "summary": "Get only the streak of days on which every daily routine was done, the same numbers as `dayStreak` in GET /api/stats",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayStreak"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sign-in required (no session from the shared sign-in)",
@@ -4221,6 +4270,35 @@
             "maxLength": 2048
           }
         }
+      },
+      "DayStreak": {
+        "type": "object",
+        "properties": {
+          "dayStreak": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "best": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "current",
+              "best"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "dayStreak"
+        ],
+        "additionalProperties": false
       },
       "Goal": {
         "type": "object",

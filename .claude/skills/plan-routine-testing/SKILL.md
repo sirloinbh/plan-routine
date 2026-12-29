@@ -14,7 +14,7 @@ Follow the project's AGENTS.md and the plan-routine-implementation procedure tog
 - For a refactor, verify that the existing behavior is kept. If the related tests are enough you can keep them as they are, but strengthen the scenarios that fall short.
 - Rather than tests that repeat the internal implementation, verify results the user can see and domain rules. Choose the normal path and the input errors, boundaries, and failure paths that relate to the change.
 - Choose unit tests for business logic, integration tests for API, DB saves, and transactions, and component or browser tests for screen input and save flows. Do not add every kind to every change.
-- Check the installed test tools and commands in `package.json`. The frontend uses Vitest and Testing Library (`*.test.tsx` next to the target), and the backend uses `node:test` (`backend/test/*.test.ts`). Do not report as if you used a tool that is not installed, such as Playwright.
+- Check the installed test tools and commands in `package.json`. The frontend uses Vitest and Testing Library (`*.test.tsx` next to the target), and the backend uses `node:test` (`backend/test/*.test.ts`). Browser tests use Playwright with axe (`e2e/*.spec.ts`, `npm run test:e2e`); they need a test database, and CI runs them. Do not report a tool as used when you did not run it.
 - Keep test data separate from production and user data. Write checks that depend on time, dates, or random values so they verify the same meaning when the run environment changes.
 
 ## Before a commit

@@ -28,6 +28,7 @@ const focusKeys = {
   edit: (id: number) => `edit-${id}`,
   amount: (id: number) => `amount-${id}`,
   schedule: (id: number) => `schedule-${id}`,
+  restore: (id: number) => `restore-${id}`,
   renameInput: 'rename-input',
   add: (draftKey: string) => `add-${draftKey}`,
 };
@@ -232,13 +233,14 @@ export function useRoutineList(cadence: string) {
       `Moved the routine '${routine.name}' to place ${position + 1}`,
     );
 
-  // Undo of an archive: the routine returns at the end of its group with its past records.
+  // Undo of an archive, or Restore in the archived list (#543): the routine returns at the end of its group with its past records.
   const restore = async (routine: Routine) => {
     const ok = await run(
       () => write.mutateAsync({ path: `/api/routines/${routine.id}/restore`, method: 'POST' }),
       `Restored the routine '${routine.name}'`,
+      `restore:${routine.id}`,
     );
-    if (ok) requestFocus([focusKeys.edit(routine.id)]);
+    requestFocus([ok ? focusKeys.edit(routine.id) : focusKeys.restore(routine.id)]);
   };
 
   // `neighbours` are the next places to land, because the routine's own row is about to go.
@@ -350,6 +352,7 @@ export function useRoutineList(cadence: string) {
   };
 
   return {
+    cadence,
     routines,
     pending,
     projects,
@@ -376,6 +379,7 @@ export function useRoutineList(cadence: string) {
     move,
     moveTo,
     archive,
+    restore,
     setDraft,
     setEditing,
     cancelEditing,

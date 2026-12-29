@@ -415,7 +415,7 @@ export function Diary() {
             {noticeAtSave && <Notice notice={notice} />}
             <StickyActionBar
               label="Save the entry"
-              className="bottom-14 sm:bottom-0 sm:justify-start"
+              className="bottom-14 sm:justify-start md:bottom-0"
             >
               <div className="flex flex-wrap items-center gap-3">
                 <Button ref={saveButton} type="submit">

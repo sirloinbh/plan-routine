@@ -9,12 +9,16 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { SegmentedControl } from './components/ui/segmented-control';
+import { serviceToday } from './lib/format';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
 import { PlanForm, type PlanFormTarget } from './plan-form';
 import {
   formatRange,
   horizons,
+  isCurrentPeriod,
+  isPlanDate,
+  periodBeside,
   type Plan,
   type PlanHorizon,
   type PlansData,
@@ -90,25 +94,58 @@ function PlanRow({
 
 function HorizonPlans({
   horizon,
+  date,
+  onMove,
   onEdit,
   onDelete,
   onLoaded,
 }: {
   horizon: (typeof horizons)[number];
+  /** A day of the period to show; undefined is the current period, which the server chooses. */
+  date: string | undefined;
+  onMove: (date: string | undefined) => void;
   onEdit: (plan: Plan) => void;
   onDelete: (plan: Plan) => Promise<unknown>;
   onLoaded: (periodStart: string | undefined) => void;
 }) {
-  const path = `${plansPath}?horizon=${horizon.value}`;
+  const path = `${plansPath}?horizon=${horizon.value}${date ? `&periodStart=${date}` : ''}`;
   // Asked for again when the tab opens: a new period starts with no plans.
-  const query = useApiQuery<PlansData>(apiKey(plansPath, horizon.value), path, { staleTime: 0 });
+  const query = useApiQuery<PlansData>(apiKey(plansPath, horizon.value, date), path, {
+    staleTime: 0,
+  });
   const data = query.data;
   const periodStart = data?.period.start;
   useEffect(() => onLoaded(periodStart), [onLoaded, periodStart]);
+  const current =
+    !date || Boolean(data && isCurrentPeriod(horizon.value, data.period, serviceToday()));
+  const previous = data && periodBeside(horizon.value, data.period, -1);
+  const next = data && periodBeside(horizon.value, data.period, 1);
+  // aria-disabled, not disabled: a button that is off while the next period loads keeps the keyboard focus.
+  const moves = [
+    { label: 'Previous', off: !previous, move: () => onMove(previous) },
+    { label: 'Current', off: current, move: () => onMove(undefined) },
+    { label: 'Next', off: !next, move: () => onMove(next) },
+  ];
   return (
     <Card>
       <CardHeader>
-        <CardTitle asHeading="h2">{horizon.title}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle asHeading="h2">{current ? horizon.title : horizon.otherTitle}</CardTitle>
+          <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
+            {moves.map(({ label, off, move }) => (
+              <Button
+                key={label}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-disabled={off || undefined}
+                onClick={() => !off && move()}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
         {data && (
           <p className="text-body-sm text-muted-foreground">
             {formatRange(data.period.start, data.period.end)}
@@ -127,7 +164,7 @@ function HorizonPlans({
         {!data && !query.isError && <LoadingRegion label="Loading plans" />}
         {data && data.plans.length === 0 && (
           <EmptyState
-            title={horizon.empty}
+            title={current ? horizon.empty : 'No plans for this period yet'}
             description="Choose the Add plan button to write the first one."
             headingLevel="h3"
           />
@@ -146,15 +183,26 @@ function HorizonPlans({
 
 export function Plans() {
   const { search, key } = useLocation();
-  const asked = new URLSearchParams(search).get('horizon');
+  const params = new URLSearchParams(search);
+  const asked = params.get('horizon');
   const linked = horizons.find((item) => item.value === asked)?.value;
-  // ?horizon=year opens that tab at every visit, also from a search on this page (#541). A tab chosen here is not
+  const date = params.get('periodStart') ?? '';
+  // ?horizon=year opens that tab at every visit, also from a search on this page (#541), and
+  // &periodStart= the period of that date (#540). A tab or period chosen here is not
   // written to the address: a saved plan changes the tab while the form's leave guard still owns the history entry.
-  return <PlansFrom key={linked ? key : 'week'} start={linked ?? 'week'} />;
+  return (
+    <PlansFrom
+      key={linked ? key : 'week'}
+      start={linked ?? 'week'}
+      startDate={linked && isPlanDate(date) ? date : undefined}
+    />
+  );
 }
 
-function PlansFrom({ start }: { start: PlanHorizon }) {
+function PlansFrom({ start, startDate }: { start: PlanHorizon; startDate: string | undefined }) {
   const [selected, setSelected] = useState<PlanHorizon>(start);
+  // A day of the period on screen; undefined is the current period.
+  const [date, setDate] = useState(startDate);
   const [form, setForm] = useState<PlanFormTarget | null>(null);
   // The start of the period the open tab shows, so a new plan lands in what the owner is looking at.
   const [periodStart, setPeriodStart] = useState<string | undefined>(undefined);
@@ -183,6 +231,7 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
           onValueChange={(value) => {
             clear();
             setPeriodStart(undefined);
+            setDate(undefined);
             setSelected(value);
           }}
         />
@@ -190,7 +239,7 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
           type="button"
           onClick={() => {
             clear();
-            setForm({ horizon: selected, periodStart: periodStart ?? '' });
+            setForm({ horizon: selected, periodStart: periodStart ?? date ?? '' });
           }}
         >
           Add plan
@@ -200,6 +249,11 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
       <HorizonPlans
         key={horizon.value}
         horizon={horizon}
+        date={date}
+        onMove={(target) => {
+          clear();
+          setDate(target);
+        }}
         onEdit={(plan) => {
           clear();
           setForm({ plan });
@@ -215,7 +269,14 @@ function PlansFrom({ start }: { start: PlanHorizon }) {
           onClose={() => setForm(null)}
           onSaved={(plan, added) => {
             setForm(null);
-            // The plan shows on its own tab; the lists reload through the invalidation.
+            // The plan shows on its own tab and period; the lists reload through the invalidation. A period on screen
+            // that lists the plan stays: a ten-year plan is in the list of each of its ten years (#528).
+            const listed =
+              plan.horizon === selected &&
+              periodStart !== undefined &&
+              plan.periodStart <= periodStart &&
+              periodStart <= plan.periodEnd;
+            if (!listed) setDate(plan.periodStart);
             setSelected(plan.horizon);
             status(added ? `Added "${plan.title}"` : `Saved "${plan.title}"`);
           }}

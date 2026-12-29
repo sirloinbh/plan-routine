@@ -10,7 +10,7 @@ Make the development, verification, and operation of this app repeatable. First 
 ## Standards
 
 - The reference document is `docs/project-setup.md`. Check the current package.json, lock files, API and SQL, Compose, and CI, and separate what is actually implemented from recommendations (not adopted). Do not install the whole recommendation list automatically.
-- The user is the owner alone, and a login is not in the current requirements. Dates follow Asia/Seoul.
+- The user is the owner alone. Every `/api` path except the health check is behind the shared owner-only sign-in, and each row of user data belongs to a user (`user_id` with row-level security), so a new table of user data needs both. Dates follow Asia/Seoul.
 - When you change or add a tool, first write down the real problem, the data impact, and the verification method, and install packages only after the user reconfirms.
 
 ## Steps

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -415,4 +415,39 @@ test('the main menu opens the Plans page with four tabs', async () => {
   const tabs = screen.getByRole('radiogroup', { name: 'Plan horizon' });
   expect(within(tabs).getAllByRole('radio')).toHaveLength(4);
   window.history.replaceState(null, '', '/');
+});
+
+test('each page has its own title, and a move to it focuses its heading (#551)', async () => {
+  window.history.replaceState(null, '', '/today');
+  health({ today: '2026-10-26' });
+  render(<App />);
+  const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+  // The first page leaves the focus alone.
+  expect(await heading('Today')).not.toHaveFocus();
+  expect(document.title).toBe('Today · Plan Routine');
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  fireEvent.click(within(menu).getByRole('link', { name: 'Diary' }));
+  expect(await heading('Diary')).toHaveFocus();
+  expect(document.title).toBe('Diary · Plan Routine');
+  // The Level page has a header of its own, so its main area takes the focus.
+  fireEvent.click(within(menu).getByRole('link', { name: 'Level' }));
+  await waitFor(() => expect(document.title).toBe('Level · Plan Routine'));
+  expect(screen.getByRole('main')).toHaveFocus();
+});
+
+test('a page chosen in the search gets the focus, not the search button (#551)', async () => {
+  window.history.replaceState(null, '', '/today');
+  health({ today: '2026-10-26' });
+  render(<App />);
+  await screen.findByRole('heading', { level: 1, name: 'Today' });
+  const search = screen.getByRole('button', { name: 'Search this app' });
+  search.focus();
+  fireEvent.click(search);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'Weekly review' } });
+  fireEvent.click(await within(dialog).findByRole('option', { name: /Weekly review/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  // Longer than the dialog takes to hand the focus back.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.getByRole('heading', { level: 1, name: 'Weekly review' })).toHaveFocus();
 });
