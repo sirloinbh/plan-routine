@@ -81,21 +81,40 @@ export function periodStatus(
   return period.end >= today ? 'open' : 'missed';
 }
 
+/** The period starts recorded for each routine. Looked up per routine, so no key text is built per question (#403). */
+function startsByRoutine(entries: StatsCheck[]) {
+  const starts = new Map<number, Set<string>>();
+  for (const { routineId, periodStart } of entries) {
+    const own = starts.get(routineId);
+    if (own) own.add(periodStart);
+    else starts.set(routineId, new Set([periodStart]));
+  }
+  return starts;
+}
+
 /**
  * Whether a routine's period is checked. An N-per-week routine stores one check per day, and is done
- * once the period holds N of them; every other routine has one check at the period's start (#245).
+ * once the period, always one week, holds N of them; every other routine has one check at the period's start (#245).
  */
 export function checkLookup(checks: StatsCheck[]) {
-  const keys = new Set(checks.map((check) => `${check.routineId}/${check.periodStart}`));
-  const dates = new Map<number, StatsCheck[]>();
-  for (const check of checks)
-    dates.set(check.routineId, [...(dates.get(check.routineId) ?? []), check]);
-  return (routine: Pick<StatsRoutine, 'id' | 'timesPerWeek'>, period: Period) =>
-    routine.timesPerWeek
-      ? (dates.get(routine.id) ?? [])
-          .filter(({ periodStart }) => periodStart >= period.start && periodStart <= period.end)
-          .reduce((sum, { count }) => sum + (count ?? 1), 0) >= routine.timesPerWeek
-      : keys.has(`${routine.id}/${period.start}`);
+  const starts = startsByRoutine(checks);
+  // Checks per week, counted once, and only when an N-per-week routine is asked about (#403).
+  const countWeeks = (id: number) => {
+    const weeks = new Map<string, number>();
+    for (const { routineId, periodStart, count } of checks)
+      if (routineId === id) {
+        const week = weekStart(periodStart);
+        weeks.set(week, (weeks.get(week) ?? 0) + (count ?? 1));
+      }
+    return weeks;
+  };
+  const weeksOf = new Map<number, Map<string, number>>();
+  return (routine: Pick<StatsRoutine, 'id' | 'timesPerWeek'>, period: Period) => {
+    if (!routine.timesPerWeek) return starts.get(routine.id)?.has(period.start) ?? false;
+    let weeks = weeksOf.get(routine.id);
+    if (!weeks) weeksOf.set(routine.id, (weeks = countWeeks(routine.id)));
+    return (weeks.get(period.start) ?? 0) >= routine.timesPerWeek;
+  };
 }
 
 function addStatus(tally: Tally, status: PeriodStatus) {
@@ -136,6 +155,79 @@ export function statsWindowStart(today: string, anchorDate: string) {
   return weekStart(starts.reduce((first, start) => (start < first ? start : first)));
 }
 
+/** What every list and streak asks of the recorded history. */
+function historyOf(checks: StatsCheck[], skips: StatsSkip[], today: string) {
+  const isChecked = checkLookup(checks);
+  const skipped = startsByRoutine(skips);
+  const isSkipped = (id: number, start: string) => skipped.get(id)?.has(start) ?? false;
+  const firstRecord = new Map<number, string>();
+  for (const entries of [checks, skips])
+    for (const { routineId, periodStart } of entries)
+      if (periodStart < (firstRecord.get(routineId) ?? '9999-12-31'))
+        firstRecord.set(routineId, periodStart);
+  return {
+    isSkipped,
+    statusOf: (routine: StatsRoutine, period: Period) =>
+      periodStatus(
+        routine,
+        period,
+        isChecked(routine, period),
+        today,
+        isSkipped(routine.id, period.start),
+      ),
+    /** The day a routine's streaks start from: its first record or its creation, the earlier one. */
+    startOf: (routine: StatsRoutine) => {
+      const first = firstRecord.get(routine.id);
+      return first && first < routine.createdOn ? first : routine.createdOn;
+    },
+  };
+}
+
+// #410 Days in a row on which every daily routine that applied was done (the Today page's streak). A day with a
+// missed routine resets it; a day with nothing but skipped or not-applicable routines, and today while some routine
+// is still open, change nothing, so an unfinished today never breaks the streak and adds one once it is finished.
+function dayStreakOf(
+  daily: StatsRoutine[],
+  dates: string[],
+  statusOf: ReturnType<typeof historyOf>['statusOf'],
+) {
+  let current = 0;
+  let best = 0;
+  for (const date of dates) {
+    const day = { start: date, end: date };
+    const statuses = daily.map((routine) => statusOf(routine, day));
+    if (statuses.includes('missed')) current = 0;
+    else if (!statuses.includes('open') && statuses.includes('done'))
+      best = Math.max(best, (current += 1));
+  }
+  return { current, best };
+}
+
+/** Every day from the first start of these routines to today; none without routines. */
+function datesSince(
+  routines: StatsRoutine[],
+  startOf: (routine: StatsRoutine) => string,
+  today: string,
+) {
+  const dates: string[] = [];
+  if (routines.length === 0) return dates;
+  let date = routines.map(startOf).reduce((a, b) => (a < b ? a : b));
+  for (; date <= today; date = addDays(date, 1)) dates.push(date);
+  return dates;
+}
+
+/** The day streak alone, for the Today page (#403); the rows of the daily routines are enough. */
+export function buildDayStreak(input: {
+  today: string;
+  routines: StatsRoutine[];
+  checks: StatsCheck[];
+  skips: StatsSkip[];
+}) {
+  const daily = input.routines.filter((routine) => routine.cadence === 'daily');
+  const { statusOf, startOf } = historyOf(input.checks, input.skips, input.today);
+  return dayStreakOf(daily, datesSince(daily, startOf, input.today), statusOf);
+}
+
 export function buildStats(input: {
   today: string;
   anchorDate: string;
@@ -150,14 +242,10 @@ export function buildStats(input: {
   const { today, anchorDate, routines, checks, skips = [] } = input;
   const allChecks = [...(input.olderChecks ?? []), ...checks];
   const allSkips = [...(input.olderSkips ?? []), ...skips];
-  const keyOf = (entry: StatsCheck) => `${entry.routineId}/${entry.periodStart}`;
-  const isChecked = checkLookup(allChecks);
-  const skippedKeys = new Set(allSkips.map(keyOf));
-  const statusOf = (routine: StatsRoutine, period: Period) => {
-    const key = `${routine.id}/${period.start}`;
-    return periodStatus(routine, period, isChecked(routine, period), today, skippedKeys.has(key));
-  };
-  const byCadence = (cadence: Cadence) => routines.filter((routine) => routine.cadence === cadence);
+  const { statusOf, isSkipped, startOf } = historyOf(allChecks, allSkips, today);
+  const routinesOf: Partial<Record<Cadence, StatsRoutine[]>> = {};
+  for (const routine of routines) (routinesOf[routine.cadence] ??= []).push(routine);
+  const byCadence = (cadence: Cadence) => routinesOf[cadence] ?? [];
   const days = (start: string, end: string) => {
     const dates: string[] = [];
     const last = end < today ? end : today;
@@ -227,51 +315,30 @@ export function buildStats(input: {
   // Streaks count periods of the routine's own cadence, oldest to newest, from its first record. Done adds
   // one, a miss resets, and skipped, not-applicable and the still-open period change nothing (#244). The
   // open period therefore never breaks a streak, and adds to it once done.
-  const firstRecord = new Map<number, string>();
-  for (const { routineId, periodStart } of [...allChecks, ...allSkips])
-    if (periodStart < (firstRecord.get(routineId) ?? '9999-12-31'))
-      firstRecord.set(routineId, periodStart);
+  const dailyDates = datesSince(byCadence('daily'), startOf, today);
   const streakOf = (routine: StatsRoutine) => {
-    const first = firstRecord.get(routine.id);
-    const from = first && first < routine.createdOn ? first : routine.createdOn;
+    const from = startOf(routine);
     let current = 0;
     let best = 0;
-    for (
-      let period = periodFor(routine.cadence, from, anchorDate);
-      period.start <= today;
-      period = periodFor(routine.cadence, addDays(period.end, 1), anchorDate)
-    ) {
+    const count = (period: Period) => {
       const status = statusOf(routine, period);
       if (status === 'done') best = Math.max(best, (current += 1));
       else if (status === 'missed') current = 0;
+    };
+    if (routine.cadence === 'daily') {
+      for (const date of dailyDates) if (date >= from) count({ start: date, end: date });
+    } else {
+      for (
+        let period = periodFor(routine.cadence, from, anchorDate);
+        period.start <= today;
+        period = periodFor(routine.cadence, addDays(period.end, 1), anchorDate)
+      )
+        count(period);
     }
     return { current, best };
   };
 
-  // #410 Days in a row on which every daily routine that applied was done (the Today page's streak). A day with a
-  // missed routine resets it; a day with nothing but skipped or not-applicable routines, and today while some routine
-  // is still open, change nothing, so an unfinished today never breaks the streak and adds one once it is finished.
-  const dayStreak = (() => {
-    const daily = byCadence('daily');
-    const starts = daily.map((routine) => {
-      const first = firstRecord.get(routine.id);
-      return first && first < routine.createdOn ? first : routine.createdOn;
-    });
-    let current = 0;
-    let best = 0;
-    if (starts.length === 0) return { current, best };
-    for (
-      let date = starts.reduce((a, b) => (a < b ? a : b));
-      date <= today;
-      date = addDays(date, 1)
-    ) {
-      const statuses = daily.map((routine) => statusOf(routine, { start: date, end: date }));
-      if (statuses.includes('missed')) current = 0;
-      else if (!statuses.includes('open') && statuses.includes('done'))
-        best = Math.max(best, (current += 1));
-    }
-    return { current, best };
-  })();
+  const dayStreak = dayStreakOf(byCadence('daily'), dailyDates, statusOf);
 
   // The days of a period a daily routine applies to, whole period, without the skipped ones: what its target is
   // multiplied by (#529). Other cadences have no target per period.
@@ -281,7 +348,7 @@ export function buildStats(input: {
     for (let date = period.start; date <= period.end; date = addDays(date, 1))
       if (
         (!routine.weekdays || routine.weekdays.includes(weekdayOf(date))) &&
-        !skippedKeys.has(keyOf({ routineId: routine.id, periodStart: date }))
+        !isSkipped(routine.id, date)
       )
         due += 1;
     return due;
