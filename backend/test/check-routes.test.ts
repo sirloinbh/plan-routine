@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 // Fake pool that answers by matching the SQL and records every query. The real SQL runs in the DB
 // tests. An empty `routine` stands for a routine that is missing or archived.
@@ -30,7 +32,18 @@ const wake = {
   cadence: 'daily',
   category: 'wake',
   sortOrder: 0,
+  projectLinkId: null,
+  weekdays: null,
+  timesPerWeek: null,
+  unit: null,
+  targetAmount: null,
   checked: true,
+  amount: null,
+  weekChecks: null,
+  skipped: false,
+  skipReason: null,
+  linkName: null,
+  linkUrl: null,
 };
 const today = () => '2026-10-22';
 const issued = (queries: { sql: string; params: unknown[] }[], word: string) =>
@@ -43,6 +56,7 @@ test('the checklist defaults to today and links only to dates in the editable ra
     async (call) => {
       const todayList = await call('/api/checklist');
       assert.equal(todayList.status, 200);
+      expectResponse(operations, 'GET /api/checklist', todayList);
       assert.deepEqual(todayList.data, {
         date: '2026-10-22',
         today: '2026-10-22',
@@ -159,6 +173,7 @@ test('today and the date seven days ago can both be checked', async () => {
       async (call) => {
         const { status, data } = await call(`/api/routines/1/checks/${date}`, { method: 'PUT' });
         assert.equal(status, 200);
+        expectResponse(operations, 'PUT /api/routines/:id/checks/:date', { status, data });
         assert.deepEqual(data, {
           routineId: 1,
           date,
@@ -208,6 +223,7 @@ test('unchecking deletes the check of that period', async () => {
         method: 'DELETE',
       });
       assert.equal(status, 200);
+      expectResponse(operations, 'DELETE /api/routines/:id/checks/:date', { status, data });
       assert.equal(data['checked'], false);
     },
     { today },

@@ -19,6 +19,7 @@ import {
   unsubscribeInput,
 } from './push-routes.js';
 import { monthQuery } from './record-routes.js';
+import * as schemas from './response-schemas.js';
 import {
   amountInput,
   listQuery as routineListQuery,
@@ -66,6 +67,7 @@ export const operations: Record<string, Operation> = {
       'Get the routines of one cadence with their checked state for the period holding a date; only today and the 7 days before it can be viewed',
     query: checklistQuery,
     status: [200, 400],
+    response: ['Checklist', schemas.checklistAnswer],
   },
   'PUT /api/routines/:id/checks/:date': {
     params: { date: z.iso.date() },
@@ -73,12 +75,14 @@ export const operations: Record<string, Operation> = {
     summary:
       'Check a routine for the period holding a date; repeating it changes nothing. A skipped period cannot be checked (409). Only today and the 7 days before it can change',
     status: [200, 400, 404, 409],
+    response: ['CheckState', schemas.checkAnswer],
   },
   'DELETE /api/routines/:id/checks/:date': {
     params: { date: z.iso.date() },
     summary:
       'Uncheck a routine for the period holding a date; repeating it changes nothing. Only today and the 7 days before it can change',
     status: [200, 400, 404],
+    response: ['CheckState', schemas.checkAnswer],
   },
 
   'PUT /api/routines/:id/skips/:date': {
@@ -87,12 +91,14 @@ export const operations: Record<string, Operation> = {
     summary:
       'Skip a routine for the period holding a date, with an optional reason of up to 200 characters; repeating it replaces the reason. A checked period cannot be skipped (409). Only today and the 7 days before it can change',
     status: [200, 400, 404, 409],
+    response: ['SkipState', schemas.skipAnswer],
   },
   'DELETE /api/routines/:id/skips/:date': {
     params: { date: z.iso.date() },
     summary:
       'Remove the skip of a routine for the period holding a date; repeating it changes nothing. Only today and the 7 days before it can change',
     status: [200, 400, 404],
+    response: ['SkipState', schemas.skipAnswer],
   },
 
   'GET /api/diary': {
@@ -111,32 +117,38 @@ export const operations: Record<string, Operation> = {
   'GET /api/goals': {
     summary: 'List the twelve-week goals of the current period and of past periods',
     status: [200],
+    response: ['GoalPeriods', schemas.goalsAnswer],
   },
   'POST /api/goals': {
     summary: 'Add a goal to the current twelve-week period',
     body: ['Goal', goalInput],
     status: [201, 400],
+    response: ['SavedGoal', schemas.goalAnswer],
   },
   'PUT /api/goals/reviews': {
     summary:
       'Save the reviews of goals of ended periods, all or nothing; clearing both answers marks a goal as not reviewed',
     body: ['GoalReviews', reviewsInput],
     status: [200, 400, 404],
+    response: ['ReviewedGoals', schemas.goalReviewsAnswer],
   },
   'PATCH /api/goals/:id': {
     summary: 'Rename a goal of the current period',
     body: ['Goal', goalInput],
     status: [200, 400, 404],
+    response: ['SavedGoal', schemas.goalAnswer],
   },
   'PUT /api/goals/:id/routines': {
     summary:
       'Replace the routines linked to a goal of the current period; only active daily and weekly routines',
     body: ['GoalRoutineLinks', routineLinksInput],
     status: [200, 400, 404],
+    response: ['GoalRoutines', schemas.goalRoutinesAnswer],
   },
   'DELETE /api/goals/:id': {
     summary: 'Delete a goal of the current period',
     status: [200, 400, 404],
+    response: ['Deleted', schemas.deletedAnswer],
   },
 
   'GET /api/mandalarts': {
@@ -180,19 +192,26 @@ export const operations: Record<string, Operation> = {
       'List the plans of one horizon (week, twelve_week, year or decade) for the period holding a date, or the current period',
     query: planQuery,
     status: [200, 400],
+    response: ['PlanList', schemas.plansAnswer],
   },
   'POST /api/plans': {
     summary:
       'Add a plan to a horizon; its period is the one holding periodStart, or the current period',
     body: ['Plan', planInput],
     status: [201, 400],
+    response: ['SavedPlan', schemas.planAnswer],
   },
   'PATCH /api/plans/:id': {
     summary: 'Change the title, description, status or period of a plan; the horizon cannot change',
     body: ['PlanChange', planPatchInput],
     status: [200, 400, 404],
+    response: ['SavedPlan', schemas.planAnswer],
   },
-  'DELETE /api/plans/:id': { summary: 'Delete a plan', status: [200, 400, 404] },
+  'DELETE /api/plans/:id': {
+    summary: 'Delete a plan',
+    status: [200, 400, 404],
+    response: ['Deleted', schemas.deletedAnswer],
+  },
 
   'GET /api/project-links': { summary: 'List project links', status: [200] },
   'POST /api/project-links': {
@@ -247,11 +266,13 @@ export const operations: Record<string, Operation> = {
     summary: 'Get the daily routine progress and diary marks of each day of a month',
     query: monthQuery,
     status: [200, 400],
+    response: ['RecordMonth', schemas.recordMonthAnswer],
   },
   'GET /api/records/:date': {
     params: { date: z.iso.date() },
     summary: 'Get the daily routines, their checks and the diary entry of one past day',
     status: [200, 400],
+    response: ['RecordDay', schemas.recordDayAnswer],
   },
 
   'GET /api/export': {
@@ -282,6 +303,7 @@ export const operations: Record<string, Operation> = {
   'GET /api/stats': {
     summary: 'Get routine achievement statistics, including archived routines',
     status: [200],
+    response: ['Stats', schemas.statsAnswer],
   },
 
   'GET /api/mood-stats': {
@@ -294,6 +316,7 @@ export const operations: Record<string, Operation> = {
       'Get the completion rate of daily and weekly routines for a week, its most-missed routines and the two notes; the week is the one holding the date, this week when omitted',
     query: reviewQuery,
     status: [200, 400],
+    response: ['WeeklyReview', schemas.weeklyReviewAnswer],
   },
   'PUT /api/weekly-review/:week': {
     params: { week: z.iso.date() },
@@ -301,6 +324,7 @@ export const operations: Record<string, Operation> = {
       'Save the notes of a week (its Sunday), replacing the existing ones; a blank note clears it; no weeks that have not started',
     body: ['WeeklyReviewNotes', reviewInput],
     status: [200, 400],
+    response: ['SavedWeeklyReviewNotes', schemas.weeklyReviewNotesAnswer],
   },
 
   'GET /api/routines': {

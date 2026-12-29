@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { weekdayOf } from '../src/periods.js';
 import {
   buildStats,
@@ -13,6 +14,7 @@ import {
 } from '../src/routine-stats.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 const today = '2026-10-22'; // A Thursday.
 const anchorDate = '2026-05-03'; // A Sunday, so four-week periods include 2026-10-18 ~ 2026-11-14.
@@ -242,6 +244,7 @@ test('the API loads routines with archived ones and all checks and skips', async
     async (call) => {
       const { status, data } = await call('/api/stats');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/stats', { status, data });
       assert.equal(data['today'], today);
       const items = data['items'] as { checked: number; total: number }[];
       assert.deepEqual([must(items[0]).checked, must(items[0]).total], [1, 2]);

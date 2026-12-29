@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { must } from './must.js';
+import { expectResponse } from './standard/response.js';
 
 const wake = {
   id: 1,
@@ -14,6 +16,10 @@ const wake = {
   sortOrder: 0,
   archived: false,
   checked: true,
+  unit: null,
+  amount: null,
+  skipped: false,
+  skipReason: null,
 };
 const old = { ...wake, id: 2, name: 'Archived routine', archived: true, checked: false };
 const entry = {
@@ -22,6 +28,8 @@ const entry = {
   goodNote: null,
   regretNote: null,
   tomorrowNote: null,
+  mood: 4,
+  energy: null,
 };
 
 // Fake pool that answers by matching the SQL and records every query. The real SQL runs in the DB
@@ -49,6 +57,7 @@ test('the calendar defaults to this month and stops at today', async () => {
     async (call) => {
       const { status, data } = await call('/api/records');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/records', { status, data });
       assert.deepEqual(data, {
         today: '2026-10-22',
         month: '2026-10',
@@ -123,6 +132,7 @@ test('a day shows its routines, including archived ones, with progress and the d
     async (call) => {
       const { status, data } = await call('/api/records/2026-10-20');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/records/:date', { status, data });
       assert.deepEqual(data, {
         date: '2026-10-20',
         today: '2026-10-22',
@@ -143,6 +153,7 @@ test('a day with no record answers empty, and old days have no time limit', asyn
     async (call) => {
       const { status, data } = await call('/api/records/2020-03-01');
       assert.equal(status, 200);
+      expectResponse(operations, 'GET /api/records/:date', { status, data });
       assert.deepEqual(data['progress'], { checked: 0, total: 0 });
       assert.deepEqual(data['routines'], []);
       assert.equal(data['diary'], null);
