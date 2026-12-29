@@ -1,11 +1,12 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
-import { FourWeekDue } from './four-week-due';
+import type { ChecklistItem } from './checklist';
+import { FourWeekDue, TwelveWeekDue, WeeklyDue } from './period-due';
 import { findLive, getLive, queryLive } from './test/live';
 import { render } from './test/render';
 
-type Seed = { id: number; name: string; checked?: boolean };
+type Seed = Partial<ChecklistItem> & { id: number; name: string };
 
 // A fake checklist API with state. A plain object rather than a Response resolves in microtasks only.
 function dueApi(seed: Seed[], options: { endsSoon?: boolean; remainingDays?: number } = {}) {
@@ -32,7 +33,7 @@ function dueApi(seed: Seed[], options: { endsSoon?: boolean; remainingDays?: num
           period: { start: periodStart, end: '2026-11-14' },
           remainingDays: options.remainingDays ?? 4,
           endsSoon,
-          items: routines.map((r) => ({ id: r.id, name: r.name, checked: checks.has(r.id) })),
+          items: routines.map((r) => ({ ...r, checked: checks.has(r.id) })),
         });
       }
       writes.push({ method, path: url });
@@ -219,5 +220,39 @@ test('its heading is a level below the page title', async () => {
   render(<FourWeekDue />);
   expect(
     await screen.findByRole('heading', { level: 2, name: /4-week routines ending soon/ }),
+  ).toBeVisible();
+});
+
+test('this week shows the weekly routines still open, with the count of the N-per-week ones (#542)', async () => {
+  const api = dueApi([
+    { id: 1, name: 'Clean the bath' },
+    { id: 2, name: 'Call home', checked: true },
+    { id: 3, name: 'Gym', checked: true, timesPerWeek: 3, weekChecks: 1 },
+    { id: 4, name: 'Swim', timesPerWeek: 2, weekChecks: 2 },
+    { id: 5, name: 'Water plants', skipped: true },
+  ]);
+  render(<WeeklyDue />);
+  const card = await screen.findByRole('region', { name: 'This week checklist' });
+  // Gym is checked today but at 1 of 3, so the week still needs it; Swim is done without a check today.
+  expect(within(card).getAllByRole('checkbox')).toHaveLength(2);
+  expect(within(card).getByRole('checkbox', { name: /Gym/ })).toBeChecked();
+  expect(within(card).getByText('1/3 this week')).toBeVisible();
+  expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('0/2');
+
+  fireEvent.click(within(card).getByRole('checkbox', { name: 'Clean the bath' }));
+  await flush();
+  expect(api.writes).toEqual([{ method: 'PUT', path: '/api/routines/1/checks/2026-11-10' }]);
+  expect(screen.getByRole('checkbox', { name: 'Clean the bath' })).toBeChecked();
+});
+
+test('12-week routines wait for the last 7 days of their period (#542)', async () => {
+  const api = dueApi([{ id: 1, name: 'Reset goals' }], { endsSoon: false });
+  render(<TwelveWeekDue />);
+  await flush();
+  expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  api.setEndsSoon(true);
+  await showPageAgain();
+  expect(
+    screen.getByRole('region', { name: '12-week routines ending soon checklist' }),
   ).toBeVisible();
 });
