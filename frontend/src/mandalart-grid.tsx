@@ -27,6 +27,11 @@ const cellStyle = (block: number, position: number) =>
       ? 'bg-muted text-foreground font-semibold'
       : 'bg-background text-foreground';
 
+// The overview shows as many lines as the square cell holds (its content width is also its height), so a long text keeps
+// its start and ends with an ellipsis; "Zoom in" shows all of it (#580).
+const fittingLines =
+  'line-clamp-1 @min-[32px]:line-clamp-2 @min-[53px]:line-clamp-3 @min-[70px]:line-clamp-4';
+
 function Block({
   cells,
   block,
@@ -48,8 +53,10 @@ function Block({
         <li
           key={position}
           aria-label={cellLabel(cells, block, position)}
-          className={`flex aspect-square items-center justify-center overflow-hidden p-1 text-center wrap-anywhere ${
-            large ? 'p-2 text-body' : 'text-caption leading-tight'
+          className={`flex aspect-square items-center justify-center overflow-hidden text-center wrap-anywhere ${
+            large
+              ? 'p-2 text-body'
+              : '@container p-0.5 text-caption leading-4 sm:p-1 sm:leading-tight'
           } ${cellStyle(block, position)}`}
         >
           {onPick ? (
@@ -59,12 +66,12 @@ function Block({
               onClick={() => onPick(block, position)}
               className="flex size-full min-h-0 items-center justify-center text-center focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <span aria-hidden className="line-clamp-4">
+              <span aria-hidden className={fittingLines}>
                 {text}
               </span>
             </button>
           ) : (
-            <span aria-hidden className={large ? '' : 'line-clamp-4'}>
+            <span aria-hidden className={large ? '' : fittingLines}>
               {text}
             </span>
           )}
