@@ -26,6 +26,7 @@ import { CalendarIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { PhoneNav } from './main-nav';
 import { type NavGroup, navOrder } from './nav-order';
+import { PageErrorBoundary } from './page-error-boundary';
 import {
   DailyRoutines,
   Diary,
@@ -166,136 +167,138 @@ export function App() {
               actions={<AccountActions />}
               searchContent={searchContent}
             >
-              <Suspense
-                fallback={
-                  <div role="status" aria-label="Loading the page">
-                    <Skeleton className="h-40 w-full" />
-                  </div>
-                }
-              >
-                <Routes>
-                  {/* Today is the first screen: opening the app lands on the checklist. */}
-                  <Route path={pages.home} element={<Navigate to={pages.today} replace />} />
-                  <Route
-                    path={pages.today}
-                    element={
-                      <Page title="Today" health={health}>
-                        <DailyChecklist />
-                        <FourWeekDue />
-                        <Button asChild variant="outline" className="self-start">
-                          <Link to={pages.diary}>Write today's diary</Link>
-                        </Button>
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.diary}
-                    element={
-                      <Page title="Diary" health={health}>
-                        <Diary />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.routines}
-                    element={
-                      <Page title="Daily routines" health={health}>
-                        <DailyRoutines />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.weekly}
-                    element={
-                      <Page title="Weekly routines" health={health}>
-                        <WeeklyRoutines />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.fourWeek}
-                    element={
-                      <Page title="4-week routines" health={health}>
-                        <FourWeekRoutines />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.twelveWeek}
-                    element={
-                      <Page title="12-week routines" health={health}>
-                        <TwelveWeek />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.mandalarts}
-                    element={
-                      <Page title="Mandalart" health={health}>
-                        <Mandalarts />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={`${pages.mandalarts}/:id`}
-                    element={
-                      <Page title="Mandalart" health={health}>
-                        <MandalartView />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.plans}
-                    element={
-                      <Page title="Plans" health={health}>
-                        <Plans />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.records}
-                    element={
-                      <Page title="Records" health={health}>
-                        <Records />
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.stats}
-                    element={
-                      <Page title="Completion rates" health={health}>
-                        <div className="flex flex-col gap-6">
-                          <Stats />
-                          <MoodStats />
-                        </div>
-                      </Page>
-                    }
-                  />
-                  <Route
-                    path={pages.review}
-                    element={
-                      <Page title="Weekly review" health={health}>
-                        <WeeklyReview />
-                      </Page>
-                    }
-                  />
-                  {/* LevelPage renders its own page header. */}
-                  <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
-                  <Route
-                    path={pages.settings}
-                    element={
-                      <Page title="Settings" health={health}>
-                        <div className="flex flex-col gap-6">
-                          <ProjectLinks />
-                          <ReminderSection />
-                          <ExportSection />
-                        </div>
-                      </Page>
-                    }
-                  />
-                  <Route path="*" element={<Navigate to={pages.today} replace />} />
-                </Routes>
-              </Suspense>
+              <PageErrorBoundary>
+                <Suspense
+                  fallback={
+                    <div role="status" aria-label="Loading the page">
+                      <Skeleton className="h-40 w-full" />
+                    </div>
+                  }
+                >
+                  <Routes>
+                    {/* Today is the first screen: opening the app lands on the checklist. */}
+                    <Route path={pages.home} element={<Navigate to={pages.today} replace />} />
+                    <Route
+                      path={pages.today}
+                      element={
+                        <Page title="Today" health={health}>
+                          <DailyChecklist />
+                          <FourWeekDue />
+                          <Button asChild variant="outline" className="self-start">
+                            <Link to={pages.diary}>Write today's diary</Link>
+                          </Button>
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.diary}
+                      element={
+                        <Page title="Diary" health={health}>
+                          <Diary />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.routines}
+                      element={
+                        <Page title="Daily routines" health={health}>
+                          <DailyRoutines />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.weekly}
+                      element={
+                        <Page title="Weekly routines" health={health}>
+                          <WeeklyRoutines />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.fourWeek}
+                      element={
+                        <Page title="4-week routines" health={health}>
+                          <FourWeekRoutines />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.twelveWeek}
+                      element={
+                        <Page title="12-week routines" health={health}>
+                          <TwelveWeek />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.mandalarts}
+                      element={
+                        <Page title="Mandalart" health={health}>
+                          <Mandalarts />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={`${pages.mandalarts}/:id`}
+                      element={
+                        <Page title="Mandalart" health={health}>
+                          <MandalartView />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.plans}
+                      element={
+                        <Page title="Plans" health={health}>
+                          <Plans />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.records}
+                      element={
+                        <Page title="Records" health={health}>
+                          <Records />
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.stats}
+                      element={
+                        <Page title="Completion rates" health={health}>
+                          <div className="flex flex-col gap-6">
+                            <Stats />
+                            <MoodStats />
+                          </div>
+                        </Page>
+                      }
+                    />
+                    <Route
+                      path={pages.review}
+                      element={
+                        <Page title="Weekly review" health={health}>
+                          <WeeklyReview />
+                        </Page>
+                      }
+                    />
+                    {/* LevelPage renders its own page header. */}
+                    <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
+                    <Route
+                      path={pages.settings}
+                      element={
+                        <Page title="Settings" health={health}>
+                          <div className="flex flex-col gap-6">
+                            <ProjectLinks />
+                            <ReminderSection />
+                            <ExportSection />
+                          </div>
+                        </Page>
+                      }
+                    />
+                    <Route path="*" element={<Navigate to={pages.today} replace />} />
+                  </Routes>
+                </Suspense>
+              </PageErrorBoundary>
             </AppShell>
           </FirstRunGuide>
           <PhoneNav groups={navGroups} others={otherPages} />
