@@ -1,24 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-import type express from 'express';
-import { Client, Pool } from 'pg';
+import type { Pool } from 'pg';
 
-import { migrate, readMigrations } from '../src/standard/migrations.js';
 import { dbIsolated } from '../src/user-scope.js';
 import { withApi } from './helpers.js';
+import { as, asHeader, scratchSchema, twoPools } from './scratch-schema.js';
 
 const url = process.env['TEST_DATABASE_URL'];
 const SCHEMA = 'test_user_scope';
-
-// The sign-in stand-in: the test names the user in a header.
-const asHeader: express.RequestHandler = (req, _res, next) => {
-  const id = req.headers['x-test-user'];
-  (req as { user?: unknown }).user = { id: typeof id === 'string' ? id : 'nobody' };
-  next();
-};
-const as = (id: string) => ({ 'x-test-user': id });
 
 // A new table must either hold user data (user_id and a forced policy) or be listed here as shared on purpose.
 const sharedTables = new Set([
@@ -33,50 +23,14 @@ const sharedTables = new Set([
   'goal_links',
 ]);
 
-// All migrations in a schema of their own, so other test files cannot touch these rows.
-async function scratchSchema(t: { after: (fn: () => Promise<void>) => void }) {
-  const admin = new Client({ connectionString: url });
-  await admin.connect();
-  await admin.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
-  await admin.query(`CREATE SCHEMA ${SCHEMA}`);
-  await admin.query(`SET search_path TO ${SCHEMA}, public`);
-  const dir = fileURLToPath(new URL('../../database/migrations/', import.meta.url));
-  await migrate(admin, await readMigrations(dir), 399_900);
-  const cleanups: (() => Promise<void>)[] = [];
-  t.after(async () => {
-    for (const cleanup of cleanups) await cleanup();
-    await admin.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
-    await admin.end();
-  });
-  return Object.assign(admin, { cleanups });
-}
-
 // #399, project-standards#1321 and #1631: with the database role that row-level security applies to, one user
 // cannot read, change, export or restore over another user's rows. Needs a test DB where this role may create roles.
 test(
   'one user cannot reach another user’s rows, and a non-owner is refused while the role skips row-level security',
   { skip: !url },
   async (t) => {
-    const admin = await scratchSchema(t);
-    const role = `ul_${process.pid}`;
-    await admin.query(`DROP OWNED BY ${role}`).catch(() => undefined);
-    await admin.query(`DROP ROLE IF EXISTS ${role}`);
-    await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
-    await admin.query(`GRANT USAGE ON SCHEMA ${SCHEMA}, public TO ${role}`);
-    await admin.query(`GRANT ALL ON ALL TABLES IN SCHEMA ${SCHEMA} TO ${role}`);
-    await admin.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${SCHEMA} TO ${role}`);
-    const options = `-c search_path=${SCHEMA},public`;
-    const roleUrl = new URL(url ?? '');
-    roleUrl.username = role;
-    roleUrl.password = 'pw';
-    const rolePool = new Pool({ connectionString: roleUrl.toString(), options });
-    const ownerPool = new Pool({ connectionString: url, options });
-    admin.cleanups.push(async () => {
-      await rolePool.end();
-      await ownerPool.end();
-      await admin.query(`DROP OWNED BY ${role}`);
-      await admin.query(`DROP ROLE ${role}`);
-    });
+    const admin = await scratchSchema(t, SCHEMA);
+    const { rolePool, ownerPool } = await twoPools(admin, SCHEMA);
 
     assert.equal(await dbIsolated(rolePool as Pool), true);
     assert.equal(await dbIsolated(ownerPool as Pool), false);
@@ -161,7 +115,7 @@ test(
   'every table is either shared on purpose or scoped to a user with a forced policy',
   { skip: !url },
   async (t) => {
-    const admin = await scratchSchema(t);
+    const admin = await scratchSchema(t, SCHEMA);
     const { rows } = await admin.query<{
       table: string;
       scoped: boolean;

@@ -31,7 +31,8 @@ test(
           const tables = data['tables'] as Record<string, Record<string, unknown>[]>;
           const names = await client.query<{ name: string }>(
             `SELECT table_name AS name FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'`,
+             WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+               AND table_name NOT IN ('schema_migrations', 'idempotency_keys')`,
           );
           assert.deepEqual(Object.keys(tables).sort(), names.rows.map((row) => row.name).sort());
           // Tables other work added must be there too.
