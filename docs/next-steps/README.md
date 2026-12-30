@@ -11,7 +11,7 @@ Take the open cards by priority. The parent issues are [#519](https://github.com
 Waiting on someone:
 
 - [#558](https://github.com/sirloinbh/plan-routine/issues/558), restore of files over 1 MB: only the proxy change in [project-standards#1821](https://github.com/sirloinbh/project-standards/issues/1821) is left, and it needs the owner's approval.
-- The `minimatch` override stays until `eslint-plugin-jsx-a11y-x` accepts version 11 ([project-standards#392](https://github.com/sirloinbh/project-standards/issues/392)). It is a development-only dependency.
+- The `minimatch` override pins 11.0.13. The ESLint packages in the lockfile now ask for version 11 themselves, so [#612](https://github.com/sirloinbh/plan-routine/issues/612) (from 2027-01-08) updates or removes it. It is a development-only dependency.
 
 Never checked: the screens with a real screen reader.
 
