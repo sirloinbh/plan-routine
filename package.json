@@ -46,7 +46,7 @@
     "typescript-eslint": "8.73.0"
   },
   "overrides": {
-    "minimatch": "11.0.4",
+    "minimatch": "11.0.13",
     "playwright-core": "1.63.0"
   },
   "allowScripts": {
