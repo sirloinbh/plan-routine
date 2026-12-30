@@ -918,6 +918,7 @@ test('a routine picked up by its grip and moved with the keys is one request wit
   fireEvent.keyDown(grip, { key: ' ' });
   fireEvent.keyDown(grip, { key: 'ArrowDown' });
   await waitFor(() => expect(names('Wake-up')).toEqual(['Drink water', 'Wake at 6', 'Stretch']));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Wake at 6' }), { key: ' ' });
   // A swap of neighbours reads the same either way; one request puts the pair in the new order.
   await waitFor(() =>
     expect(api.writes).toEqual([
@@ -948,7 +949,7 @@ test('the times a week is a stepper from once to 7, and once is saved as no coun
   expect(must(api.writes[0]).body).toEqual({ timesPerWeek: 2 });
 });
 
-// #549 The order changes on screen at once and is saved when it stays still.
+// #549 The order changes on screen at once and is saved after the routine is put down and stays still.
 const three = [
   { id: 1, name: 'Wake at 6', category: 'wake' },
   { id: 2, name: 'Drink water', category: 'wake' },
@@ -971,6 +972,7 @@ test('two quick arrow presses move a routine two places with one request (#549)'
   press('ArrowDown');
   expect(names('Wake-up')).toEqual(['Drink water', 'Stretch', 'Wake at 6']);
   expect(screen.getByText('Moved Wake at 6, position 3 of 3.')).toBeInTheDocument();
+  press(' ');
   await screen.findByText('Saved the new order');
   expect(api.writes).toEqual([
     { method: 'POST', path: '/api/routines/1/move', body: { position: 2 } },
@@ -992,26 +994,6 @@ test('Escape before the order is saved puts it back and sends nothing (#549)', a
   expect(api.writes).toEqual([]);
 });
 
-test('Escape after a move was saved puts the order back on the server too (#549)', async () => {
-  const api = routineApi(three);
-  render(<DailyRoutines />);
-  const press = await pickUp('Wake at 6');
-  press('ArrowDown');
-  press('ArrowDown');
-  await waitFor(() => expect(api.writes).toHaveLength(1));
-  await flush();
-  press('Escape');
-  expect(names('Wake-up')).toEqual(['Wake at 6', 'Drink water', 'Stretch']);
-  await waitFor(() => expect(api.writes).toHaveLength(2));
-  expect(api.writes[1]).toEqual({
-    method: 'POST',
-    path: '/api/routines/1/move',
-    body: { position: 0 },
-  });
-  await flush();
-  expect(names('Wake-up')).toEqual(['Wake at 6', 'Drink water', 'Stretch']);
-});
-
 test('two routines moved in a row are saved one after the other (#549)', async () => {
   const api = routineApi([...three, { id: 4, name: 'Shower', category: 'wake' }]);
   render(<DailyRoutines />);
@@ -1023,6 +1005,7 @@ test('two routines moved in a row are saved one after the other (#549)', async (
   second('ArrowUp');
   second('ArrowUp');
   second('ArrowUp');
+  second(' ');
   const expected = ['Shower', 'Drink water', 'Stretch', 'Wake at 6'];
   expect(names('Wake-up')).toEqual(expected);
   await waitFor(() => expect(api.writes).toHaveLength(2));
@@ -1040,6 +1023,7 @@ test('an order the server refuses is put back with a message (#549)', async () =
   const press = await pickUp('Move fails');
   press('ArrowDown');
   press('ArrowDown');
+  press(' ');
   expect(names('Wake-up')).toEqual(['Drink water', 'Stretch', 'Move fails']);
   expect(await findLive('alert')).toHaveTextContent('The new order was not saved');
   expect(names('Wake-up')).toEqual(['Move fails', 'Drink water', 'Stretch']);
@@ -1051,6 +1035,7 @@ test('a move still waiting is saved when the page is left, and before another ch
   const press = await pickUp('Wake at 6');
   press('ArrowDown');
   press('ArrowDown');
+  press(' ');
   fireEvent.click(screen.getByRole('button', { name: 'Move Drink water down' }));
   await waitFor(() => expect(api.writes).toHaveLength(2));
   expect(api.writes.map(({ body }) => body)).toEqual([{ position: 2 }, { direction: 'down' }]);
@@ -1058,6 +1043,7 @@ test('a move still waiting is saved when the page is left, and before another ch
   const again = await pickUp('Stretch');
   again('ArrowDown');
   again('ArrowDown');
+  again(' ');
   unmount();
   await waitFor(() => expect(api.writes).toHaveLength(3));
   expect(api.writes[2]).toMatchObject({ path: '/api/routines/3/move', body: { position: 2 } });

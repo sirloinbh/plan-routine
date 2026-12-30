@@ -42,7 +42,7 @@ export function usePageArrival(title: string) {
   const last = useContext(LastPage);
 
   useEffect(() => {
-    document.title = `${title} · Plan Routine`;
+    document.title = `${title} · Plan · Practice · Routine · Feedback`;
   }, [title]);
 
   useEffect(() => {
