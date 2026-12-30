@@ -110,7 +110,7 @@ export function createSender(vapid: VapidConfig, lib: WebPushLib): SendPush {
   };
 }
 
-/** The JSON the service worker's `push` handler reads (`{ title, body, url }`). Long text is cut; `url` stays on this origin. */
+/** The JSON the service worker's `push` handler reads (`{ title, body, url, tag }`). Long text is cut; `url` stays on this origin. */
 export function pushPayload(message: PushMessage): string {
   const url =
     typeof message.url === 'string' && message.url.startsWith('/') && !message.url.startsWith('//')
